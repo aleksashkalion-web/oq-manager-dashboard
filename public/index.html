@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#08090a">
+  <title>OQ · Панель руководителя</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="icon" type="image/png" sizes="128x128" href="/favicon.png?v=1">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=26">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">OQ</span>
+      <div><strong>Электронная очередь</strong><span>Василеостровский</span></div>
+    </div>
+    <div class="date-nav" aria-label="Выбор даты отчёта">
+      <button class="date-step" id="date-prev" type="button" aria-label="Предыдущая дата">‹</button>
+      <button class="date-button" id="date-button" type="button">Дата</button>
+      <input class="date-picker" id="date-picker" type="date" aria-label="Дата отчёта">
+      <button class="date-step" id="date-next" type="button" aria-label="Следующая дата">›</button>
+    </div>
+    <div class="sync" id="sync"><i></i><span>Подключение…</span></div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <p class="eyebrow">ПАНЕЛЬ РУКОВОДИТЕЛЯ</p>
+        <h1>Рабочие места</h1>
+      </div>
+      <div class="overall-traffic" id="total-traffic" aria-label="Общий клиентопоток по часам"></div>
+      <div class="summary" id="summary" aria-label="Сводные показатели"></div>
+    </section>
+
+    <section class="workspace-grid" id="workspaces" aria-live="polite"></section>
+
+    <section class="queue-section">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">В РЕАЛЬНОМ ВРЕМЕНИ</p>
+          <h2>Очередь</h2>
+        </div>
+      </div>
+      <div class="queue-table-wrap">
+        <table>
+          <thead><tr><th>Талон</th><th>Ожидание</th></tr></thead>
+          <tbody id="queue"></tbody>
+        </table>
+        <div class="empty" id="empty" hidden>Очереди нет</div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" hidden></div>
+  <script type="module" src="/app.js?v=23"></script>
+</body>
+</html>

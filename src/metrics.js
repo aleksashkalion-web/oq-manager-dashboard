@@ -1,0 +1,124 @@
+function parseSiteDate(value, offsetMinutes) {
+  if (!value || value.startsWith('0000-00-00')) return null;
+  const iso = value.replace(' ', 'T');
+  const utcMs = Date.parse(`${iso}Z`) - offsetMinutes * 60_000;
+  return Number.isNaN(utcMs) ? null : new Date(utcMs);
+}
+
+function ticketKind(title = '') {
+  const kind = String(title).trim().charAt(0).toUpperCase();
+  return kind === 'O' || kind === 'P' ? kind : null;
+}
+
+function serviceHour(value = '') {
+  const match = String(value).match(/[ T](\d{2}):\d{2}/);
+  const hour = match ? Number(match[1]) : NaN;
+  return Number.isInteger(hour) && hour >= 8 && hour <= 21 ? hour : null;
+}
+
+export function formatDuration(totalSeconds) {
+  const seconds = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return [h, m, s].map((value, index) => index === 0 ? String(value).padStart(2, '0') : String(value).padStart(2, '0')).join(':');
+}
+
+export function buildDashboard({ closed = [], process = [], waiting = [], now = new Date(), timezoneOffsetMinutes = 180 }) {
+  const workstations = Array.from({ length: 9 }, (_, index) => ({
+    position: index + 1,
+    status: 'offline',
+    current: null,
+    counts: { O: 0, P: 0 },
+    seconds: { O: 0, P: 0 },
+    hourlyTraffic: Array.from({ length: 14 }, (_, hourIndex) => ({ hour: hourIndex + 8, count: 0 }))
+  }));
+
+  for (const ticket of closed) {
+    const card = workstations[Number(ticket.Position) - 1];
+    const kind = ticketKind(ticket.Title);
+    if (!card || !kind) continue;
+    card.counts[kind] += 1;
+    card.seconds[kind] += Math.max(0, Number(ticket.time_process) || 0);
+    const hour = serviceHour(ticket.TimeStart);
+    if (hour !== null) card.hourlyTraffic[hour - 8].count += 1;
+    card.status = 'idle';
+  }
+
+  for (const card of workstations) {
+    card.averages = {
+      O: card.counts.O ? Math.round(card.seconds.O / card.counts.O) : 0,
+      P: card.counts.P ? Math.round(card.seconds.P / card.counts.P) : 0
+    };
+  }
+
+  for (const ticket of process) {
+    const card = workstations[Number(ticket.Position) - 1];
+    const kind = ticketKind(ticket.Title);
+    if (!card || !kind) continue;
+    const startedAt = parseSiteDate(ticket.TimeStart, timezoneOffsetMinutes);
+    const elapsed = startedAt ? Math.max(0, Math.floor((now.getTime() - startedAt.getTime()) / 1000)) : 0;
+    card.current = { ...ticket, kind, elapsedSeconds: elapsed };
+    card.status = 'busy';
+    card.counts[kind] += 1;
+    card.seconds[kind] += elapsed;
+    const hour = serviceHour(ticket.TimeStart);
+    if (hour !== null) card.hourlyTraffic[hour - 8].count += 1;
+  }
+
+  const queue = waiting
+    .map(ticket => {
+      const createdAt = parseSiteDate(ticket.Created, timezoneOffsetMinutes);
+      return {
+        ...ticket,
+        kind: ticketKind(ticket.Title),
+        waitSeconds: createdAt ? Math.max(0, Math.floor((now.getTime() - createdAt.getTime()) / 1000)) : 0,
+        createdAt: createdAt?.toISOString() || null
+      };
+    })
+    .sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+
+  const totals = workstations.reduce((acc, card) => {
+    acc.counts.O += card.counts.O;
+    acc.counts.P += card.counts.P;
+    acc.seconds.O += card.seconds.O;
+    acc.seconds.P += card.seconds.P;
+    if (card.status === 'busy') acc.busy += 1;
+    return acc;
+  }, { counts: { O: 0, P: 0 }, seconds: { O: 0, P: 0 }, busy: 0, queue: queue.length });
+
+  totals.hourlyTraffic = Array.from({ length: 14 }, (_, hourIndex) => ({ hour: hourIndex + 8, count: 0 }));
+  for (const card of workstations) {
+    card.hourlyTraffic.forEach((bucket, index) => {
+      totals.hourlyTraffic[index].count += bucket.count;
+    });
+  }
+
+  const acceptedTotal = totals.counts.O + totals.counts.P;
+  for (const card of workstations) {
+    const acceptedByWorkstation = card.counts.O + card.counts.P;
+    card.acceptedSharePercent = acceptedTotal
+      ? Math.round(acceptedByWorkstation / acceptedTotal * 100)
+      : 0;
+  }
+
+  const servedTickets = [...closed, ...process].filter(ticket => Number.isFinite(Number(ticket.TimeWait)));
+  const waitUnder3Count = servedTickets.filter(ticket => Number(ticket.TimeWait) < 180).length;
+  totals.waitUnder3Minutes = {
+    count: waitUnder3Count,
+    total: servedTickets.length,
+    percent: servedTickets.length ? Math.round(waitUnder3Count / servedTickets.length * 100) : 0
+  };
+  totals.waitBuckets = {
+    under5Minutes: servedTickets.filter(ticket => Number(ticket.TimeWait) < 300).length,
+    fiveToTenMinutes: servedTickets.filter(ticket => Number(ticket.TimeWait) >= 300 && Number(ticket.TimeWait) < 600).length,
+    tenMinutesOrMore: servedTickets.filter(ticket => Number(ticket.TimeWait) >= 600).length
+  };
+
+  return {
+    generatedAt: now.toISOString(),
+    workstations,
+    queue,
+    totals
+  };
+}

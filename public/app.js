@@ -1,0 +1,222 @@
+const workspaces = document.querySelector('#workspaces');
+const queue = document.querySelector('#queue');
+const empty = document.querySelector('#empty');
+const sync = document.querySelector('#sync');
+const summary = document.querySelector('#summary');
+const totalTraffic = document.querySelector('#total-traffic');
+const toast = document.querySelector('#toast');
+const dateButton = document.querySelector('#date-button');
+const datePicker = document.querySelector('#date-picker');
+const datePrev = document.querySelector('#date-prev');
+const dateNext = document.querySelector('#date-next');
+let latestData = null;
+let selectedDate = null;
+let todayDate = null;
+let availableDates = [];
+let clockTimer;
+
+const duration = value => {
+  const seconds = Math.max(0, Math.floor(Number(value) || 0));
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor(seconds % 3600 / 60);
+  const s = seconds % 60;
+  return [h,m,s].map(v => String(v).padStart(2,'0')).join(':');
+};
+const durationWithoutSeconds = value => {
+  const seconds = Math.max(0, Math.floor(Number(value) || 0));
+  const hours = String(Math.floor(seconds / 3600)).padStart(2, '0');
+  const minutes = String(Math.floor(seconds % 3600 / 60)).padStart(2, '0');
+  return `${hours} ч. ${minutes} мин.`;
+};
+const timeOnly = value => value ? new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'}).format(new Date(value)) : '—';
+const displayDate = value => value ? value.split('-').reverse().join('.') : 'Дата';
+
+function updateDateControls(){
+  dateButton.textContent = selectedDate ? `Дата · ${displayDate(selectedDate)}` : 'Дата';
+  datePicker.value = selectedDate || '';
+  datePicker.max = todayDate || '';
+  const dates = [...availableDates].sort();
+  datePrev.disabled = !dates.some(date => date < selectedDate);
+  dateNext.disabled = !dates.some(date => date > selectedDate);
+}
+
+async function loadDates(){
+  const response = await fetch('/api/dates',{cache:'no-store'});
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+  todayDate = data.today;
+  availableDates = data.dates || [todayDate];
+  const requestedDate = new URLSearchParams(location.search).get('date');
+  selectedDate = requestedDate || todayDate;
+  updateDateControls();
+}
+
+async function selectDate(date){
+  if (!date || date > todayDate) return;
+  selectedDate = date;
+  const url = new URL(location.href);
+  if (date === todayDate) url.searchParams.delete('date');
+  else url.searchParams.set('date', date);
+  history.replaceState({}, '', url);
+  updateDateControls();
+  await refresh();
+}
+
+function adjacentDate(direction){
+  const dates = [...availableDates].sort();
+  return direction < 0
+    ? dates.filter(date => date < selectedDate).at(-1)
+    : dates.find(date => date > selectedDate);
+}
+
+function renderSummary(data){
+  const cards = [
+    ['ВОО', `${data.totals.waitUnder3Minutes?.percent ?? 0}%`],
+    ['< 5 мин', data.totals.waitBuckets?.under5Minutes ?? 0],
+    ['5-10 мин', data.totals.waitBuckets?.fiveToTenMinutes ?? 0],
+    ['> 10 мин', data.totals.waitBuckets?.tenMinutesOrMore ?? 0],
+    ['Принято O', data.totals.counts.O],
+    ['Принято P', data.totals.counts.P]
+  ];
+  summary.innerHTML = cards.map(([label,value]) => `<div class="summary-card"><span>${label}</span><strong>${value}</strong></div>`).join('');
+}
+
+function renderTotalTraffic(data){
+  const traffic = data.totals.hourlyTraffic ?? [];
+  const trafficMax = Math.max(1, ...traffic.map(item => item.count));
+  totalTraffic.innerHTML = traffic.map(item => `<div class="traffic-hour" title="${item.hour}:00 — ${item.count} клиентов">
+    <span class="traffic-count">${item.count}</span>
+    <span class="traffic-bar-track"><i class="traffic-bar ${item.count === 0 ? 'traffic-zero' : item.count <= 3 ? 'traffic-low' : 'traffic-high'}" style="--traffic-level:${item.count / trafficMax}"></i></span>
+    <span class="traffic-label">${item.hour}</span>
+  </div>`).join('');
+}
+
+function renderWorkspaces(data){
+  workspaces.innerHTML = data.workstations.map(card => {
+    const busy = card.status === 'busy';
+    const overdue = busy && card.current.elapsedSeconds >= 900;
+    const traffic = card.hourlyTraffic ?? [];
+    const trafficMax = Math.max(1, ...traffic.map(item => item.count));
+    const trafficChart = `<div class="traffic-chart" aria-label="Почасовой трафик рабочего места ${card.position}">
+      ${traffic.map(item => `<div class="traffic-hour" title="${item.hour}:00 — ${item.count} клиентов">
+        <span class="traffic-count">${item.count}</span>
+        <span class="traffic-bar-track"><i class="traffic-bar ${item.count === 0 ? 'traffic-zero' : item.count <= 3 ? 'traffic-low' : 'traffic-high'}" style="--traffic-level:${item.count / trafficMax}"></i></span>
+        <span class="traffic-label">${item.hour}</span>
+      </div>`).join('')}
+    </div>`;
+    const current = busy ? `
+      <div class="current">
+        <div><div class="current-ticket">${card.current.Title}</div><small>ожидал ${duration(card.current.TimeWait)}</small></div>
+        <div class="timer" data-start="${card.current.TimeStart}" data-base="${card.current.elapsedSeconds}">${duration(card.current.elapsedSeconds)}<small> в работе</small></div>
+      </div>` : `<div class="current"><span class="idle-text">Нет активного талона</span></div>`;
+    return `<article class="workspace ${busy ? 'busy' : ''} ${overdue ? 'overdue' : ''}" data-position="${card.position}">
+      <div class="workspace-head">
+        <div class="workspace-kpis">
+          <div class="workspace-title"><span class="workspace-number" aria-label="Рабочее место ${card.position}">${card.position}</span></div>
+          <div class="accepted-share" title="Доля принятых талонов рабочего места от общего количества"><span>Доля</span><strong>${card.acceptedSharePercent ?? 0}%</strong></div>
+        </div>
+        <span class="status-pill"><i></i>${busy ? 'занято' : 'свободно'}</span>
+      </div>
+      ${current}
+      ${trafficChart}
+      <div class="metrics">
+        <div class="metric"><div class="metric-label"><span class="ticket-dot o">O</span><span>Всего</span></div><div class="metric-line"><strong>${card.counts.O}</strong><span>${durationWithoutSeconds(card.seconds.O)}</span></div></div>
+        <div class="metric"><div class="metric-label"><span class="ticket-dot p">P</span><span>Всего</span></div><div class="metric-line"><strong>${card.counts.P}</strong><span>${durationWithoutSeconds(card.seconds.P)}</span></div></div>
+        <div class="metric average"><div class="metric-label"><span class="ticket-dot o">O</span><span>Среднее</span></div><div class="metric-line"><span>${durationWithoutSeconds(card.averages?.O ?? 0)}</span></div></div>
+        <div class="metric average"><div class="metric-label"><span class="ticket-dot p">P</span><span>Среднее</span></div><div class="metric-line"><span>${durationWithoutSeconds(card.averages?.P ?? 0)}</span></div></div>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+function renderQueue(data){
+  empty.hidden = data.queue.length !== 0;
+  queue.innerHTML = data.queue.map(item => `<tr>
+    <td><span class="queue-ticket">${item.Title}</span></td>
+    <td><span class="wait ${item.waitSeconds >= 900 ? 'long' : ''}">${duration(item.waitSeconds)}</span></td>
+  </tr>`).join('');
+}
+
+function render(data){
+  latestData = data;
+  selectedDate = data.selectedDate || selectedDate;
+  updateDateControls();
+  renderTotalTraffic(data);
+  renderSummary(data);
+  renderWorkspaces(data);
+  renderQueue(data);
+  if (data.isHistorical) {
+    sync.className = 'sync archived';
+    sync.querySelector('span').textContent = `Итог ${displayDate(data.selectedDate)} · 23:59`;
+  } else {
+    sync.className = data.mode === 'mock' ? 'sync' : 'sync online';
+    sync.querySelector('span').textContent = data.mode === 'mock'
+      ? `Демо-данные · ${timeOnly(data.generatedAt)}`
+      : `Обновлено ${timeOnly(data.generatedAt)}`;
+  }
+  toast.hidden = true;
+}
+
+function tick(){
+  if (!latestData || latestData.isHistorical) return;
+  document.querySelectorAll('.timer[data-base]').forEach(node => {
+    const generated = new Date(latestData.generatedAt).getTime();
+    const extra = Math.max(0, Math.floor((Date.now() - generated) / 1000));
+    const elapsed = Number(node.dataset.base) + extra;
+    node.firstChild.textContent = duration(elapsed);
+    node.closest('.workspace')?.classList.toggle('overdue', elapsed >= 900);
+  });
+  document.querySelectorAll('.wait').forEach((node,index) => {
+    const item = latestData.queue[index];
+    if (!item) return;
+    const extra = Math.max(0, Math.floor((Date.now() - new Date(latestData.generatedAt).getTime()) / 1000));
+    node.textContent = duration(item.waitSeconds + extra);
+    node.classList.toggle('long', item.waitSeconds + extra >= 900);
+  });
+}
+
+async function refresh(){
+  try {
+    const query = selectedDate && selectedDate !== todayDate ? `?date=${encodeURIComponent(selectedDate)}` : '';
+    const response = await fetch(`/api/dashboard${query}`,{cache:'no-store'});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+    render(data);
+  } catch (error) {
+    sync.className = 'sync error';
+    sync.querySelector('span').textContent = 'Нет синхронизации';
+    toast.textContent = `Не удалось получить данные: ${error.message}`;
+    toast.hidden = false;
+  }
+}
+
+workspaces.innerHTML = Array.from({length:9},(_,i)=>`<div class="workspace skeleton" aria-label="Загрузка рабочего места ${i+1}"></div>`).join('');
+dateButton.addEventListener('click', () => {
+  if (typeof datePicker.showPicker === 'function') datePicker.showPicker();
+  else datePicker.click();
+});
+datePicker.addEventListener('change', () => selectDate(datePicker.value));
+datePrev.addEventListener('click', () => {
+  const date = adjacentDate(-1);
+  if (date) selectDate(date);
+});
+dateNext.addEventListener('click', () => {
+  const date = adjacentDate(1);
+  if (date) selectDate(date);
+});
+
+(async () => {
+  try {
+    await loadDates();
+    await refresh();
+  } catch (error) {
+    sync.className = 'sync error';
+    sync.querySelector('span').textContent = 'Нет синхронизации';
+    toast.textContent = `Не удалось запустить панель: ${error.message}`;
+    toast.hidden = false;
+  }
+})();
+setInterval(() => {
+  if (selectedDate === todayDate) refresh();
+},5000);
+clockTimer = setInterval(tick,1000);

@@ -1,0 +1,10 @@
+.env
+.DS_Store
+node_modules/
+logs/
+data/history/*.json
+!data/history/.gitkeep
+automation/*.plist
+.screenshot-chrome-profile/
+*.zip
+
