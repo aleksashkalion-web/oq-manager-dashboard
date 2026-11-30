@@ -48,6 +48,61 @@ function clientTimelineItem(ticket, kind, status, serviceSeconds) {
   };
 }
 
+function operationEndSeconds(now, offsetMinutes) {
+  const local = new Date(now.getTime() + offsetMinutes * 60_000);
+  const seconds = (local.getUTCHours() - 8) * 3600 + local.getUTCMinutes() * 60 + local.getUTCSeconds();
+  return Math.max(0, Math.min(14 * 3600, seconds));
+}
+
+function clockOffsetSeconds(value = '') {
+  const match = String(value).match(/[ T](\d{2}):(\d{2}):(\d{2})/);
+  if (!match) return null;
+  return (Number(match[1]) - 8) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+}
+
+function mergeIntervals(intervals, endSeconds) {
+  const normalized = intervals
+    .map(([start, end]) => [Math.max(0, start), Math.min(endSeconds, end)])
+    .filter(([start, end]) => Number.isFinite(start) && Number.isFinite(end) && end > start)
+    .sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const interval of normalized) {
+    const previous = merged.at(-1);
+    if (!previous || interval[0] > previous[1]) merged.push([...interval]);
+    else previous[1] = Math.max(previous[1], interval[1]);
+  }
+  return merged;
+}
+
+function complementIntervals(intervals, endSeconds) {
+  const idle = [];
+  let cursor = 0;
+  for (const [start, end] of intervals) {
+    if (start > cursor) idle.push([cursor, start]);
+    cursor = Math.max(cursor, end);
+  }
+  if (cursor < endSeconds) idle.push([cursor, endSeconds]);
+  return idle;
+}
+
+function intervalDuration(intervals) {
+  return intervals.reduce((sum, [start, end]) => sum + end - start, 0);
+}
+
+function intersectionDuration(left, right) {
+  let total = 0;
+  let leftIndex = 0;
+  let rightIndex = 0;
+  while (leftIndex < left.length && rightIndex < right.length) {
+    const start = Math.max(left[leftIndex][0], right[rightIndex][0]);
+    const end = Math.min(left[leftIndex][1], right[rightIndex][1]);
+    if (end > start) total += end - start;
+    if (left[leftIndex][1] < right[rightIndex][1]) leftIndex += 1;
+    else rightIndex += 1;
+  }
+  return total;
+}
+
 export function formatDuration(totalSeconds) {
   const seconds = Math.max(0, Math.floor(Number(totalSeconds) || 0));
   const h = Math.floor(seconds / 3600);
@@ -65,7 +120,8 @@ export function buildDashboard({ closed = [], process = [], waiting = [], now = 
     seconds: { O: 0, P: 0 },
     hourlyTraffic: Array.from({ length: 14 }, (_, hourIndex) => ({ hour: hourIndex + 8, count: 0 })),
     minuteTraffic: Array(840).fill(0),
-    clientTimeline: []
+    clientTimeline: [],
+    idleSeconds: { queuePresent: 0, queueAbsent: 0 }
   }));
 
   for (const ticket of closed) {
@@ -123,6 +179,28 @@ export function buildDashboard({ closed = [], process = [], waiting = [], now = 
       };
     })
     .sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+
+  const operationEnd = operationEndSeconds(now, timezoneOffsetMinutes);
+  const queueIntervals = [];
+  for (const card of workstations) {
+    for (const client of card.clientTimeline) {
+      queueIntervals.push([client.waitStartSeconds, client.serviceStartSeconds]);
+    }
+  }
+  for (const ticket of waiting) {
+    const start = clockOffsetSeconds(ticket.Created);
+    if (start !== null) queueIntervals.push([start, operationEnd]);
+  }
+  const mergedQueueIntervals = mergeIntervals(queueIntervals, operationEnd);
+  for (const card of workstations) {
+    const busyIntervals = mergeIntervals(card.clientTimeline.map(client => [client.serviceStartSeconds, client.serviceEndSeconds]), operationEnd);
+    const idleIntervals = complementIntervals(busyIntervals, operationEnd);
+    const queuePresent = intersectionDuration(idleIntervals, mergedQueueIntervals);
+    card.idleSeconds = {
+      queuePresent,
+      queueAbsent: Math.max(0, intervalDuration(idleIntervals) - queuePresent)
+    };
+  }
 
   const totals = workstations.reduce((acc, card) => {
     acc.counts.O += card.counts.O;

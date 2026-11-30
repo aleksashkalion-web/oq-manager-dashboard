@@ -116,6 +116,20 @@ test('builds one wait-and-service timeline strip per accepted client', () => {
   ]);
 });
 
+test('splits workstation idle time by whether clients were waiting in the queue', () => {
+  const idleNow = new Date('2026-11-28T05:10:00Z');
+  const idleClosed = [
+    { ID: 401, Title: 'O-401', Position: 1, TimeStart: '2026-11-28 08:03:00', TimeWait: 60, time_process: 120 }
+  ];
+  const idleWaiting = [
+    { ID: 402, Title: 'P-402', Position: 0, Created: '2026-11-28 08:08:00' }
+  ];
+  const dashboard = buildDashboard({ closed: idleClosed, process: [], waiting: idleWaiting, now: idleNow, timezoneOffsetMinutes: 180 });
+
+  assert.deepEqual(dashboard.workstations[0].idleSeconds, { queuePresent: 180, queueAbsent: 300 });
+  assert.deepEqual(dashboard.workstations[1].idleSeconds, { queuePresent: 180, queueAbsent: 420 });
+});
+
 test('sorts the queue by creation time and calculates waiting seconds', () => {
   const dashboard = buildDashboard({ closed, process, waiting, now, timezoneOffsetMinutes: 180 });
   assert.deepEqual(dashboard.queue.map(item => item.Title), ['P-002', 'O-004']);
