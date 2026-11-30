@@ -104,8 +104,8 @@ function clientWord(count){
   return 'клиентов';
 }
 
-const TIMELINE_GROUP_HEIGHT = 18;
-const TIMELINE_CLIENT_HEIGHT = 11;
+const TIMELINE_GROUP_HEIGHT = 14;
+const TIMELINE_CLIENT_HEIGHT = 8;
 
 function secondsToTimelineX(seconds){
   return Math.max(0, Math.min(1680, Number(seconds) / 30));
@@ -128,18 +128,18 @@ function buildTimelineRows(data){
       y += TIMELINE_CLIENT_HEIGHT;
     });
   });
-  return { rows, height:Math.max(200, y) };
+  return { rows, height:Math.max(164, y) };
 }
 
 function drawTimelineRuler(){
   const context = minuteMapRuler.getContext('2d');
   context.clearRect(0,0,minuteMapRuler.width,minuteMapRuler.height);
   context.fillStyle = '#111318'; context.fillRect(0,0,minuteMapRuler.width,minuteMapRuler.height);
-  context.font = '500 9px Inter, sans-serif';
+  context.font = '500 8px Inter, sans-serif';
   for (let hourIndex=0; hourIndex<14; hourIndex+=1) {
     const x = hourIndex * 120;
-    context.strokeStyle='rgba(255,255,255,.16)'; context.beginPath(); context.moveTo(x+.5,16); context.lineTo(x+.5,24); context.stroke();
-    context.fillStyle='#9ba1ad'; context.fillText(`${String(hourIndex+8).padStart(2,'0')}:00`,x+5,12);
+    context.strokeStyle='rgba(255,255,255,.16)'; context.beginPath(); context.moveTo(x+.5,13); context.lineTo(x+.5,20); context.stroke();
+    context.fillStyle='#9ba1ad'; context.fillText(`${String(hourIndex+8).padStart(2,'0')}:00`,x+5,10);
   }
 }
 
@@ -178,7 +178,7 @@ function drawMinuteMap(data){
       return;
     }
     const {client}=row;
-    const y=row.y+2; const height=Math.max(4,row.height-4);
+    const y=row.y+1; const height=Math.max(4,row.height-2);
     context.fillStyle='rgba(255,255,255,.025)'; context.fillRect(0,y,1680,height);
     const waitX=secondsToTimelineX(client.waitStartSeconds);
     const serviceX=secondsToTimelineX(client.serviceStartSeconds);
