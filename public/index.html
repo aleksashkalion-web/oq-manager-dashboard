@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" type="image/png" sizes="128x128" href="/favicon.png?v=1">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=31">
+  <link rel="stylesheet" href="/styles.css?v=32">
 </head>
 <body>
   <header class="topbar">
@@ -64,16 +64,18 @@
     </button>
     <div class="minute-map-panel" id="minute-map-panel" hidden>
       <div class="minute-map-toolbar">
-        <div><p class="eyebrow">08:00–21:59 · ШАГ 1 МИНУТА</p><h2>Карта клиентопотока</h2></div>
-        <div class="minute-map-insights" id="minute-map-insights"></div>
-        <div class="minute-map-legend" aria-label="Легенда">
-          <span><i class="timeline-wait"></i>ожидание</span><span><i class="timeline-work"></i>в работе</span><span><i class="timeline-now"></i>сейчас</span>
-        </div>
+        <div><p class="eyebrow">ОЖИДАНИЕ И ОБСЛУЖИВАНИЕ ПО КАЖДОМУ ТАЛОНУ</p><h2>Карта клиентопотока</h2></div>
+        <button class="timeline-now-button" id="timeline-now-button" type="button">Сейчас</button>
+      </div>
+      <div class="timeline-controls">
+        <label class="timeline-filter-label" for="timeline-workstation-filter"><span>Место</span><select id="timeline-workstation-filter"><option value="all">Все рабочие места</option><option value="1">Место 1</option><option value="2">Место 2</option><option value="3">Место 3</option><option value="4">Место 4</option><option value="5">Место 5</option><option value="6">Место 6</option><option value="7">Место 7</option><option value="8">Место 8</option><option value="9">Место 9</option></select></label>
+        <div class="timeline-zoom" aria-label="Масштаб графика"><button type="button" data-timeline-zoom="fit" class="active">Весь день</button><button type="button" data-timeline-zoom="detail">Детально</button></div>
+        <div class="minute-map-legend" aria-label="Легенда"><span><i class="timeline-wait"></i>ожидание</span><span><i class="timeline-work"></i>работа</span></div>
       </div>
       <div class="minute-map-chart" id="minute-map-chart">
         <div class="minute-map-corner">Клиент</div>
         <div class="minute-map-ruler-scroll" id="minute-map-ruler-scroll">
-          <canvas id="minute-map-ruler" width="1680" height="20" aria-hidden="true"></canvas>
+          <canvas id="minute-map-ruler" width="1680" height="24" aria-hidden="true"></canvas>
         </div>
         <div class="minute-map-labels-scroll" id="minute-map-labels-scroll">
           <div class="minute-map-labels" id="minute-map-labels"></div>
@@ -88,6 +90,6 @@
   </section>
 
   <div class="toast" id="toast" hidden></div>
-  <script type="module" src="/app.js?v=26"></script>
+  <script type="module" src="/app.js?v=29"></script>
 </body>
 </html>

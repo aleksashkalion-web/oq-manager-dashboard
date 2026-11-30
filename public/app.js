@@ -13,7 +13,6 @@ const minuteMapDrawer = document.querySelector('#minute-map-drawer');
 const minuteMapToggle = document.querySelector('#minute-map-toggle');
 const minuteMapPanel = document.querySelector('#minute-map-panel');
 const minuteMapToggleTotal = document.querySelector('#minute-map-toggle-total');
-const minuteMapInsights = document.querySelector('#minute-map-insights');
 const minuteMapChart = document.querySelector('#minute-map-chart');
 const minuteMapScroll = document.querySelector('#minute-map-scroll');
 const minuteMapCanvas = document.querySelector('#minute-map-canvas');
@@ -23,6 +22,9 @@ const minuteMapLabelsScroll = document.querySelector('#minute-map-labels-scroll'
 const minuteMapLabels = document.querySelector('#minute-map-labels');
 const minuteMapTooltip = document.querySelector('#minute-map-tooltip');
 const minuteMapUnavailable = document.querySelector('#minute-map-unavailable');
+const timelineWorkstationFilter = document.querySelector('#timeline-workstation-filter');
+const timelineNowButton = document.querySelector('#timeline-now-button');
+const timelineZoomButtons = [...document.querySelectorAll('[data-timeline-zoom]')];
 let latestData = null;
 let selectedDate = null;
 let todayDate = null;
@@ -30,6 +32,10 @@ let availableDates = [];
 let clockTimer;
 let minuteMapOpenedOnce = false;
 let timelineRows = [];
+let timelineZoom = 'fit';
+let timelineWorkstation = 'all';
+let timelineCanvasWidth = 1680;
+const collapsedTimelineWorkstations = new Set();
 
 const duration = value => {
   const seconds = Math.max(0, Math.floor(Number(value) || 0));
@@ -86,14 +92,18 @@ function adjacentDate(direction){
     : dates.find(date => date > selectedDate);
 }
 
-const MINUTE_WIDTH = 2;
-const MINUTE_HEADER_HEIGHT = 24;
-const MINUTE_ROW_HEIGHT = 20;
-
 function minuteLabel(index){
   const hour = 8 + Math.floor(index / 60);
   const minute = index % 60;
   return `${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}`;
+}
+
+function timelineTime(seconds){
+  const safe = Math.max(0, Math.min(14 * 3600, Math.floor(Number(seconds) || 0)));
+  const hour = 8 + Math.floor(safe / 3600);
+  const minute = Math.floor(safe % 3600 / 60);
+  const second = safe % 60;
+  return `${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}:${String(second).padStart(2,'0')}`;
 }
 
 function clientWord(count){
@@ -104,11 +114,11 @@ function clientWord(count){
   return 'клиентов';
 }
 
-const TIMELINE_GROUP_HEIGHT = 14;
-const TIMELINE_CLIENT_HEIGHT = 8;
+const TIMELINE_GROUP_HEIGHT = 24;
+const TIMELINE_CLIENT_HEIGHT = 20;
 
 function secondsToTimelineX(seconds){
-  return Math.max(0, Math.min(1680, Number(seconds) / 30));
+  return Math.max(0, Math.min(timelineCanvasWidth, Number(seconds) / (14 * 3600) * timelineCanvasWidth));
 }
 
 function hasMinuteMap(data){
@@ -120,15 +130,17 @@ function hasMinuteMap(data){
 function buildTimelineRows(data){
   const rows = [];
   let y = 0;
-  data.workstations.forEach(card => {
-    rows.push({ type:'group', position:card.position, count:card.clientTimeline.length, y, height:TIMELINE_GROUP_HEIGHT });
+  data.workstations.filter(card => timelineWorkstation === 'all' || String(card.position) === timelineWorkstation).forEach(card => {
+    const collapsed = collapsedTimelineWorkstations.has(card.position);
+    rows.push({ type:'group', position:card.position, count:card.clientTimeline.length, collapsed, y, height:TIMELINE_GROUP_HEIGHT });
     y += TIMELINE_GROUP_HEIGHT;
+    if (collapsed) return;
     card.clientTimeline.forEach(client => {
       rows.push({ type:'client', position:card.position, client, y, height:TIMELINE_CLIENT_HEIGHT });
       y += TIMELINE_CLIENT_HEIGHT;
     });
   });
-  return { rows, height:Math.max(164, y) };
+  return { rows, height:Math.max(224, y) };
 }
 
 function drawTimelineRuler(){
@@ -137,25 +149,40 @@ function drawTimelineRuler(){
   context.fillStyle = '#111318'; context.fillRect(0,0,minuteMapRuler.width,minuteMapRuler.height);
   context.font = '500 8px Inter, sans-serif';
   for (let hourIndex=0; hourIndex<14; hourIndex+=1) {
-    const x = hourIndex * 120;
-    context.strokeStyle='rgba(255,255,255,.16)'; context.beginPath(); context.moveTo(x+.5,13); context.lineTo(x+.5,20); context.stroke();
-    context.fillStyle='#9ba1ad'; context.fillText(`${String(hourIndex+8).padStart(2,'0')}:00`,x+5,10);
+    const x = hourIndex * timelineCanvasWidth / 14;
+    context.strokeStyle='rgba(255,255,255,.16)'; context.beginPath(); context.moveTo(x+.5,16); context.lineTo(x+.5,24); context.stroke();
+    context.fillStyle='#9ba1ad'; context.fillText(`${String(hourIndex+8).padStart(2,'0')}`,x+5,12);
+  }
+  context.fillStyle='#9ba1ad'; context.fillText('22',timelineCanvasWidth-15,12);
+  if (selectedDate === todayDate) {
+    const parts=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZone:'Europe/Moscow'}).formatToParts(new Date());
+    const values=Object.fromEntries(parts.map(part=>[part.type,part.value]));
+    const seconds=(Number(values.hour)-8)*3600+Number(values.minute)*60+Number(values.second);
+    if (seconds>=0&&seconds<14*3600) { const x=secondsToTimelineX(seconds)+.5; context.strokeStyle='#72a7ff'; context.lineWidth=2; context.beginPath(); context.moveTo(x,0); context.lineTo(x,24); context.stroke(); context.lineWidth=1; }
   }
 }
 
 function drawMinuteMap(data){
   if (!hasMinuteMap(data)) return;
+  timelineCanvasWidth = timelineZoom === 'fit' ? Math.max(560, minuteMapScroll.clientWidth) : 1680;
   const built = buildTimelineRows(data);
   timelineRows = built.rows;
+  minuteMapCanvas.width = timelineCanvasWidth;
   minuteMapCanvas.height = built.height;
+  minuteMapCanvas.style.width = `${timelineCanvasWidth}px`;
   minuteMapCanvas.style.height = `${built.height}px`;
+  minuteMapRuler.width = timelineCanvasWidth;
+  minuteMapRuler.style.width = `${timelineCanvasWidth}px`;
   minuteMapLabels.style.height = `${built.height}px`;
   minuteMapLabels.innerHTML = '';
   timelineRows.forEach(row => {
     const label = document.createElement('div');
     label.className = `timeline-label ${row.type}`;
     label.style.height = `${row.height}px`;
-    if (row.type === 'group') label.textContent = `Место ${row.position} · ${row.count}`;
+    if (row.type === 'group') {
+      label.dataset.position = row.position;
+      label.textContent = `${row.collapsed ? '▸' : '▾'} Место ${row.position} · ${row.count}`;
+    }
     else label.textContent = row.client.Title;
     minuteMapLabels.appendChild(label);
   });
@@ -165,26 +192,27 @@ function drawMinuteMap(data){
   context.clearRect(0,0,minuteMapCanvas.width,minuteMapCanvas.height);
   context.fillStyle='#0d0f13'; context.fillRect(0,0,minuteMapCanvas.width,minuteMapCanvas.height);
   for (let hourIndex=0; hourIndex<14; hourIndex+=1) {
-    const x=hourIndex*120;
-    context.fillStyle=hourIndex%2?'rgba(255,255,255,.012)':'rgba(113,112,255,.025)'; context.fillRect(x,0,120,built.height);
+    const hourWidth=timelineCanvasWidth/14;
+    const x=hourIndex*hourWidth;
+    context.fillStyle=hourIndex%2?'rgba(255,255,255,.009)':'rgba(113,112,255,.018)'; context.fillRect(x,0,hourWidth,built.height);
     context.strokeStyle='rgba(255,255,255,.13)'; context.beginPath(); context.moveTo(x+.5,0); context.lineTo(x+.5,built.height); context.stroke();
-    context.strokeStyle='rgba(255,255,255,.045)'; context.beginPath(); context.moveTo(x+60.5,0); context.lineTo(x+60.5,built.height); context.stroke();
+    if (timelineZoom === 'detail') { context.strokeStyle='rgba(255,255,255,.04)'; context.beginPath(); context.moveTo(x+hourWidth/2+.5,0); context.lineTo(x+hourWidth/2+.5,built.height); context.stroke(); }
   }
 
-  timelineRows.forEach(row => {
+  timelineRows.forEach((row,rowIndex) => {
     if (row.type === 'group') {
-      context.fillStyle='rgba(113,112,255,.085)'; context.fillRect(0,row.y,1680,row.height);
-      context.strokeStyle='rgba(113,112,255,.18)'; context.beginPath(); context.moveTo(0,row.y+row.height-.5); context.lineTo(1680,row.y+row.height-.5); context.stroke();
+      context.fillStyle='rgba(113,112,255,.1)'; context.fillRect(0,row.y,timelineCanvasWidth,row.height);
+      context.strokeStyle='rgba(113,112,255,.2)'; context.beginPath(); context.moveTo(0,row.y+row.height-.5); context.lineTo(timelineCanvasWidth,row.y+row.height-.5); context.stroke();
       return;
     }
     const {client}=row;
-    const y=row.y+1; const height=Math.max(4,row.height-2);
-    context.fillStyle='rgba(255,255,255,.025)'; context.fillRect(0,y,1680,height);
+    context.fillStyle=rowIndex%2?'rgba(255,255,255,.018)':'rgba(255,255,255,.005)'; context.fillRect(0,row.y,timelineCanvasWidth,row.height);
+    const y=row.y+5; const height=10;
     const waitX=secondsToTimelineX(client.waitStartSeconds);
     const serviceX=secondsToTimelineX(client.serviceStartSeconds);
     const endX=secondsToTimelineX(client.serviceEndSeconds);
-    if (serviceX>waitX) { context.fillStyle='#f1c75b'; context.fillRect(waitX,y,Math.max(1,serviceX-waitX),height); }
-    if (endX>=serviceX) { context.fillStyle=client.status==='process'?'#48dc8e':'#79c84a'; context.fillRect(serviceX,y,Math.max(1,endX-serviceX),height); }
+    if (serviceX>waitX) { context.fillStyle='#f2c94c'; context.fillRect(waitX,y,Math.max(3,serviceX-waitX),height); }
+    if (endX>=serviceX) { context.fillStyle=client.status==='process'?'#48dc8e':'#6fcf67'; context.fillRect(serviceX,y,Math.max(3,endX-serviceX),height); }
     if (client.status==='process') { context.fillStyle='#b7ffd6'; context.fillRect(Math.max(serviceX,endX-1),y,2,height); }
   });
 
@@ -192,7 +220,7 @@ function drawMinuteMap(data){
     const parts=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false,timeZone:'Europe/Moscow'}).formatToParts(new Date());
     const values=Object.fromEntries(parts.map(part=>[part.type,part.value]));
     const seconds=(Number(values.hour)-8)*3600+Number(values.minute)*60+Number(values.second);
-    if (seconds>=0&&seconds<14*3600) { const x=secondsToTimelineX(seconds)+.5; context.strokeStyle='#72a7ff'; context.beginPath(); context.moveTo(x,0); context.lineTo(x,built.height); context.stroke(); }
+    if (seconds>=0&&seconds<14*3600) { const x=secondsToTimelineX(seconds)+.5; context.strokeStyle='#72a7ff'; context.lineWidth=2; context.beginPath(); context.moveTo(x,0); context.lineTo(x,built.height); context.stroke(); context.lineWidth=1; }
   }
 }
 
@@ -203,12 +231,12 @@ function updateMinuteMap(data){
     minuteMapUnavailable.hidden = false;
     return;
   }
-  const traffic = data.totals.minuteTraffic;
   const total = data.workstations.reduce((sum, card) => sum + card.clientTimeline.length, 0);
-  const peak = Math.max(0, ...traffic);
-  const peakMinute = peak ? traffic.indexOf(peak) : 0;
   minuteMapToggleTotal.textContent = `${total} ${clientWord(total)}`;
-  minuteMapInsights.innerHTML = `<span><small>Пик старта</small><strong>${peak ? minuteLabel(peakMinute) : '—'} · ${peak}</strong></span><span><small>Полосок</small><strong>${total}</strong></span>`;
+  data.workstations.forEach(card => {
+    const option = timelineWorkstationFilter.querySelector(`option[value="${card.position}"]`);
+    if (option) option.textContent = `Место ${card.position} · ${card.clientTimeline.length}`;
+  });
   minuteMapChart.hidden = false;
   minuteMapUnavailable.hidden = true;
   if (minuteMapDrawer.classList.contains('expanded')) drawMinuteMap(data);
@@ -222,7 +250,12 @@ function focusMinuteMap(){
     const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
     minute = Math.max(0, Math.min(839, (Number(values.hour) - 8) * 60 + Number(values.minute)));
   }
-  minuteMapScroll.scrollLeft = Math.max(0, minute * MINUTE_WIDTH - minuteMapScroll.clientWidth / 2);
+  if (timelineZoom === 'fit') {
+    minuteMapScroll.scrollLeft = 0;
+    return;
+  }
+  minuteMapScroll.scrollLeft = Math.max(0, secondsToTimelineX(minute * 60) - minuteMapScroll.clientWidth / 2);
+  minuteMapRulerScroll.scrollLeft = minuteMapScroll.scrollLeft;
 }
 
 function setMinuteMapExpanded(expanded){
@@ -376,6 +409,33 @@ dateNext.addEventListener('click', () => {
 minuteMapToggle.addEventListener('click', () => {
   setMinuteMapExpanded(!minuteMapDrawer.classList.contains('expanded'));
 });
+timelineWorkstationFilter.addEventListener('change', () => {
+  timelineWorkstation = timelineWorkstationFilter.value;
+  if (timelineWorkstation !== 'all') collapsedTimelineWorkstations.delete(Number(timelineWorkstation));
+  minuteMapScroll.scrollTop = 0;
+  if (latestData) drawMinuteMap(latestData);
+});
+timelineZoomButtons.forEach(button => button.addEventListener('click', () => {
+  timelineZoom = button.dataset.timelineZoom;
+  timelineZoomButtons.forEach(item => item.classList.toggle('active', item === button));
+  if (latestData) drawMinuteMap(latestData);
+  if (timelineZoom === 'detail') focusMinuteMap();
+  else minuteMapScroll.scrollLeft = 0;
+}));
+timelineNowButton.addEventListener('click', () => {
+  timelineZoom = 'detail';
+  timelineZoomButtons.forEach(item => item.classList.toggle('active', item.dataset.timelineZoom === 'detail'));
+  if (latestData) drawMinuteMap(latestData);
+  focusMinuteMap();
+});
+minuteMapLabels.addEventListener('click', event => {
+  const group = event.target.closest('.timeline-label.group');
+  if (!group) return;
+  const position = Number(group.dataset.position);
+  if (collapsedTimelineWorkstations.has(position)) collapsedTimelineWorkstations.delete(position);
+  else collapsedTimelineWorkstations.add(position);
+  if (latestData) drawMinuteMap(latestData);
+});
 minuteMapScroll.addEventListener('scroll', () => {
   minuteMapRulerScroll.scrollLeft = minuteMapScroll.scrollLeft;
   minuteMapLabelsScroll.scrollTop = minuteMapScroll.scrollTop;
@@ -388,9 +448,9 @@ minuteMapCanvas.addEventListener('mousemove', event => {
     minuteMapTooltip.hidden = true;
     return;
   }
-  const minute = Math.max(0, Math.min(839, Math.floor(event.offsetX / MINUTE_WIDTH)));
+  const minute = Math.max(0, Math.min(839, Math.floor(event.offsetX / timelineCanvasWidth * 840)));
   const client = row.client;
-  minuteMapTooltip.innerHTML = `<strong>Место ${row.position} · ${client.Title}</strong><span>${minuteLabel(minute)}</span><span>Ожидание ${duration(client.serviceStartSeconds-client.waitStartSeconds)} · Работа ${duration(client.serviceEndSeconds-client.serviceStartSeconds)}</span>`;
+  minuteMapTooltip.innerHTML = `<strong>${client.Title} · Место ${row.position}</strong><span>Курсор: ${minuteLabel(minute)}</span><span>Ожидание: ${timelineTime(client.waitStartSeconds)}–${timelineTime(client.serviceStartSeconds)} · ${duration(client.serviceStartSeconds-client.waitStartSeconds)}</span><span>Работа: ${timelineTime(client.serviceStartSeconds)}–${timelineTime(client.serviceEndSeconds)} · ${duration(client.serviceEndSeconds-client.serviceStartSeconds)}</span><span>${client.status === 'process' ? 'Статус: в работе' : 'Статус: завершён'}</span>`;
   const chartRect = minuteMapChart.getBoundingClientRect();
   minuteMapTooltip.style.left = `${Math.min(chartRect.width - 205, Math.max(74, event.clientX - chartRect.left + 10))}px`;
   minuteMapTooltip.style.top = `${Math.max(28, event.clientY - chartRect.top - 62)}px`;
