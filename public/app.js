@@ -50,6 +50,7 @@ const durationWithoutSeconds = value => {
   const minutes = String(Math.floor(seconds % 3600 / 60)).padStart(2, '0');
   return `${hours} ч. ${minutes} мин.`;
 };
+const durationMinutes = value => `${Math.floor(Math.max(0, Number(value) || 0) / 60)} мин.`;
 const timeOnly = value => value ? new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'}).format(new Date(value)) : '—';
 const displayDate = value => value ? value.split('-').reverse().join('.') : 'Дата';
 
@@ -323,8 +324,8 @@ function renderWorkspaces(data){
       <div class="metrics">
         <div class="metric"><div class="metric-label"><span class="ticket-dot o">O</span><span>Всего</span></div><div class="metric-line"><strong>${card.counts.O}</strong><span>${durationWithoutSeconds(card.seconds.O)}</span></div></div>
         <div class="metric"><div class="metric-label"><span class="ticket-dot p">P</span><span>Всего</span></div><div class="metric-line"><strong>${card.counts.P}</strong><span>${durationWithoutSeconds(card.seconds.P)}</span></div></div>
-        <div class="metric average"><div class="metric-label"><span class="ticket-dot o">O</span><span>Среднее</span></div><div class="metric-line"><span>${durationWithoutSeconds(card.averages?.O ?? 0)}</span></div></div>
-        <div class="metric average"><div class="metric-label"><span class="ticket-dot p">P</span><span>Среднее</span></div><div class="metric-line"><span>${durationWithoutSeconds(card.averages?.P ?? 0)}</span></div></div>
+        <div class="metric average"><div class="metric-label"><span class="ticket-dot o">O</span><span>Среднее</span></div><div class="metric-line"><span>${durationMinutes(card.averages?.O ?? 0)}</span></div></div>
+        <div class="metric average"><div class="metric-label"><span class="ticket-dot p">P</span><span>Среднее</span></div><div class="metric-line"><span>${durationMinutes(card.averages?.P ?? 0)}</span></div></div>
       </div>
     </article>`;
   }).join('');
