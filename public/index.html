@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="icon" type="image/png" sizes="128x128" href="/favicon.png?v=1">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=26">
+  <link rel="stylesheet" href="/styles.css?v=30">
 </head>
 <body>
   <header class="topbar">
@@ -55,7 +55,39 @@
     </section>
   </main>
 
+  <section class="minute-map-drawer" id="minute-map-drawer" aria-label="Поминутная карта клиентопотока">
+    <button class="minute-map-toggle" id="minute-map-toggle" type="button" aria-expanded="false" aria-controls="minute-map-panel">
+      <span class="minute-map-toggle-icon" aria-hidden="true">▦</span>
+      <span class="minute-map-toggle-copy"><strong>Поминутная карта</strong><small>клиентопоток по рабочим местам</small></span>
+      <span class="minute-map-toggle-total" id="minute-map-toggle-total">0 клиентов</span>
+      <span class="minute-map-chevron" aria-hidden="true">⌃</span>
+    </button>
+    <div class="minute-map-panel" id="minute-map-panel" hidden>
+      <div class="minute-map-toolbar">
+        <div><p class="eyebrow">08:00–21:59 · ШАГ 1 МИНУТА</p><h2>Карта клиентопотока</h2></div>
+        <div class="minute-map-insights" id="minute-map-insights"></div>
+        <div class="minute-map-legend" aria-label="Легенда">
+          <span><i class="timeline-wait"></i>ожидание</span><span><i class="timeline-work"></i>в работе</span><span><i class="timeline-now"></i>сейчас</span>
+        </div>
+      </div>
+      <div class="minute-map-chart" id="minute-map-chart">
+        <div class="minute-map-corner">Клиент</div>
+        <div class="minute-map-ruler-scroll" id="minute-map-ruler-scroll">
+          <canvas id="minute-map-ruler" width="1680" height="24" aria-hidden="true"></canvas>
+        </div>
+        <div class="minute-map-labels-scroll" id="minute-map-labels-scroll">
+          <div class="minute-map-labels" id="minute-map-labels"></div>
+        </div>
+        <div class="minute-map-scroll" id="minute-map-scroll">
+          <canvas id="minute-map-canvas" width="1680" height="200" aria-label="Временная карта ожидания и обслуживания клиентов"></canvas>
+        </div>
+        <div class="minute-map-tooltip" id="minute-map-tooltip" hidden></div>
+      </div>
+      <div class="minute-map-unavailable" id="minute-map-unavailable" hidden>Для этой даты поминутные данные ещё не сохранялись.</div>
+    </div>
+  </section>
+
   <div class="toast" id="toast" hidden></div>
-  <script type="module" src="/app.js?v=23"></script>
+  <script type="module" src="/app.js?v=25"></script>
 </body>
 </html>

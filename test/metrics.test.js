@@ -78,6 +78,44 @@ test('aggregates hourly traffic across all workstations', () => {
   ]);
 });
 
+test('builds a minute-by-minute traffic map from service start time', () => {
+  const minuteClosed = [
+    { Title: 'O-301', Position: 1, TimeStart: '2026-11-28 08:00:00', time_process: 10 },
+    { Title: 'P-301', Position: 1, TimeStart: '2026-11-28 08:05:00', time_process: 10 },
+    { Title: 'O-302', Position: 2, TimeStart: '2026-11-28 08:05:45', time_process: 10 },
+    { Title: 'O-303', Position: 9, TimeStart: '2026-11-28 21:59:00', time_process: 10 },
+    { Title: 'O-304', Position: 1, TimeStart: '2026-11-28 22:00:00', time_process: 10 }
+  ];
+  const minuteProcess = [
+    { Title: 'P-302', Position: 1, TimeStart: '2026-11-28 10:30:00', TimeWait: 0 }
+  ];
+  const dashboard = buildDashboard({ closed: minuteClosed, process: minuteProcess, waiting: [], now, timezoneOffsetMinutes: 180 });
+
+  assert.equal(dashboard.workstations[0].minuteTraffic.length, 840);
+  assert.equal(dashboard.workstations[0].minuteTraffic[0], 1);
+  assert.equal(dashboard.workstations[0].minuteTraffic[5], 1);
+  assert.equal(dashboard.workstations[0].minuteTraffic[150], 1);
+  assert.equal(dashboard.workstations[1].minuteTraffic[5], 1);
+  assert.equal(dashboard.workstations[8].minuteTraffic[839], 1);
+  assert.equal(dashboard.totals.minuteTraffic[5], 2);
+  assert.equal(dashboard.totals.minuteTraffic.reduce((sum, count) => sum + count, 0), 5);
+});
+
+test('builds one wait-and-service timeline strip per accepted client', () => {
+  const timelineClosed = [
+    { ID: 301, Title: 'O-301', Position: 2, TimeStart: '2026-11-28 10:00:00', TimeWait: 120, time_process: 300 }
+  ];
+  const timelineProcess = [
+    { ID: 302, Title: 'P-302', Position: 2, TimeStart: '2026-11-28 19:39:00', TimeWait: 75 }
+  ];
+  const dashboard = buildDashboard({ closed: timelineClosed, process: timelineProcess, waiting: [], now, timezoneOffsetMinutes: 180 });
+
+  assert.deepEqual(dashboard.workstations[1].clientTimeline, [
+    { ID: 301, Title: 'O-301', kind: 'O', status: 'closed', waitStartSeconds: 7080, serviceStartSeconds: 7200, serviceEndSeconds: 7500 },
+    { ID: 302, Title: 'P-302', kind: 'P', status: 'process', waitStartSeconds: 41865, serviceStartSeconds: 41940, serviceEndSeconds: 42000 }
+  ]);
+});
+
 test('sorts the queue by creation time and calculates waiting seconds', () => {
   const dashboard = buildDashboard({ closed, process, waiting, now, timezoneOffsetMinutes: 180 });
   assert.deepEqual(dashboard.queue.map(item => item.Title), ['P-002', 'O-004']);
