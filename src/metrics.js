@@ -5,6 +5,8 @@ function parseSiteDate(value, offsetMinutes) {
   return Number.isNaN(utcMs) ? null : new Date(utcMs);
 }
 
+const IDLE_START_SECONDS = 60 * 60; // 09:00 relative to the 08:00 dashboard timeline
+
 function ticketKind(title = '') {
   const kind = String(title).trim().charAt(0).toUpperCase();
   return kind === 'O' || kind === 'P' ? kind : null;
@@ -74,11 +76,14 @@ function mergeIntervals(intervals, endSeconds) {
   return merged;
 }
 
-function complementIntervals(intervals, endSeconds) {
+function complementIntervals(intervals, endSeconds, startSeconds = 0) {
+  if (endSeconds <= startSeconds) return [];
   const idle = [];
-  let cursor = 0;
+  let cursor = startSeconds;
   for (const [start, end] of intervals) {
-    if (start > cursor) idle.push([cursor, start]);
+    if (end <= startSeconds) continue;
+    const boundedStart = Math.max(startSeconds, start);
+    if (boundedStart > cursor) idle.push([cursor, boundedStart]);
     cursor = Math.max(cursor, end);
   }
   if (cursor < endSeconds) idle.push([cursor, endSeconds]);
@@ -194,7 +199,7 @@ export function buildDashboard({ closed = [], process = [], waiting = [], now = 
   const mergedQueueIntervals = mergeIntervals(queueIntervals, operationEnd);
   for (const card of workstations) {
     const busyIntervals = mergeIntervals(card.clientTimeline.map(client => [client.serviceStartSeconds, client.serviceEndSeconds]), operationEnd);
-    const idleIntervals = complementIntervals(busyIntervals, operationEnd);
+    const idleIntervals = complementIntervals(busyIntervals, operationEnd, IDLE_START_SECONDS);
     const queuePresent = intersectionDuration(idleIntervals, mergedQueueIntervals);
     card.idleSeconds = {
       queuePresent,
