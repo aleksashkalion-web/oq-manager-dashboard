@@ -51,6 +51,7 @@ const durationWithoutSeconds = value => {
   return `${hours} ч. ${minutes} мин.`;
 };
 const durationMinutes = value => `${Math.floor(Math.max(0, Number(value) || 0) / 60)} мин.`;
+const durationMinutesOrDash = value => Number.isFinite(Number(value)) ? durationMinutes(value) : '—';
 const timeOnly = value => value ? new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'}).format(new Date(value)) : '—';
 const displayDate = value => value ? value.split('-').reverse().join('.') : 'Дата';
 
@@ -326,8 +327,8 @@ function renderWorkspaces(data){
         <div class="metric metric-total metric-p-total"><div class="metric-label"><span class="ticket-dot p">P</span><span>Всего</span></div><div class="metric-line"><strong>${card.counts.P}</strong><span>${durationWithoutSeconds(card.seconds.P)}</span></div></div>
         <div class="metric metric-mini average" title="Среднее время талонов O"><div class="metric-label"><span class="ticket-dot o">O</span><span>Среднее</span></div><div class="metric-line"><span>${durationMinutes(card.averages?.O ?? 0)}</span></div></div>
         <div class="metric metric-mini average" title="Среднее время талонов P"><div class="metric-label"><span class="ticket-dot p">P</span><span>Среднее</span></div><div class="metric-line"><span>${durationMinutes(card.averages?.P ?? 0)}</span></div></div>
-        <div class="metric metric-mini idle-metric idle-queue" title="Время без активного талона при наличии талонов в очереди"><div class="metric-label"><span class="ticket-dot idle-dot queue-dot">Q</span><span>Очередь</span></div><div class="metric-line"><span>${durationMinutes(card.idleSeconds?.queuePresent ?? 0)}</span></div></div>
-        <div class="metric metric-mini idle-metric idle-empty" title="Время без активного талона при отсутствии талонов в очереди"><div class="metric-label"><span class="ticket-dot idle-dot empty-dot">Ø</span><span>Нет очереди</span></div><div class="metric-line"><span>${durationMinutes(card.idleSeconds?.queueAbsent ?? 0)}</span></div></div>
+        <div class="metric metric-mini idle-metric idle-queue" title="Время без активного талона при наличии талонов в очереди"><div class="metric-label"><span class="ticket-dot idle-dot queue-dot">Q</span><span>Очередь</span></div><div class="metric-line"><span>${durationMinutesOrDash(card.idleSeconds?.queuePresent)}</span></div></div>
+        <div class="metric metric-mini idle-metric idle-empty" title="Время без активного талона при отсутствии талонов в очереди"><div class="metric-label"><span class="ticket-dot idle-dot empty-dot">Ø</span><span>Нет очереди</span></div><div class="metric-line"><span>${durationMinutesOrDash(card.idleSeconds?.queueAbsent)}</span></div></div>
       </div>
     </article>`;
   }).join('');
