@@ -44,9 +44,22 @@ function acceptedCount(dashboard) {
   return Number(dashboard?.totals?.counts?.O || 0) + Number(dashboard?.totals?.counts?.P || 0);
 }
 
+function comparableExistingCount(existing, current) {
+  if (!Array.isArray(existing?.workstations) || !Array.isArray(current?.workstations)) {
+    return acceptedCount(existing);
+  }
+  const disabledPositions = new Set(
+    current.workstations.filter(card => card?.enabled === false).map(card => Number(card.position))
+  );
+  return existing.workstations.reduce((sum, card) => {
+    if (disabledPositions.has(Number(card?.position))) return sum;
+    return sum + Number(card?.counts?.O || 0) + Number(card?.counts?.P || 0);
+  }, 0);
+}
+
 export async function saveDashboardSnapshotIfNotRegressed(directory, dateKey, dashboard) {
   const existing = await loadDashboardSnapshot(directory, dateKey);
-  if (existing && acceptedCount(dashboard) < acceptedCount(existing)) {
+  if (existing && acceptedCount(dashboard) < comparableExistingCount(existing, dashboard)) {
     return { saved: false, reason: 'accepted-count-regressed' };
   }
   const path = await saveDashboardSnapshot(directory, dateKey, dashboard);

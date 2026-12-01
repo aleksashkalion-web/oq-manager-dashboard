@@ -35,6 +35,25 @@ test('calculates each workstation share of all accepted tickets', () => {
   assert.equal(dashboard.workstations[0].acceptedSharePercent, 0);
 });
 
+test('annuls disabled workstation data in its card and all aggregate metrics', () => {
+  const workstationStates = [{ position: 3, enabled: false }];
+  const dashboard = buildDashboard({ closed, process, waiting, workstationStates, now, timezoneOffsetMinutes: 180 });
+  const disabled = dashboard.workstations[2];
+
+  assert.equal(disabled.enabled, false);
+  assert.equal(disabled.status, 'disabled');
+  assert.equal(disabled.current, null);
+  assert.deepEqual(disabled.counts, { O: 0, P: 0 });
+  assert.deepEqual(disabled.seconds, { O: 0, P: 0 });
+  assert.deepEqual(disabled.idleSeconds, { queuePresent: 0, queueAbsent: 0 });
+  assert.equal(disabled.hourlyTraffic.reduce((sum, item) => sum + item.count, 0), 0);
+  assert.deepEqual(dashboard.totals.counts, { O: 1, P: 0 });
+  assert.deepEqual(dashboard.totals.seconds, { O: 60, P: 0 });
+  assert.equal(dashboard.workstations[6].acceptedSharePercent, 100);
+  assert.deepEqual(dashboard.totals.waitUnder3Minutes, { count: 0, total: 1, percent: 0 });
+  assert.deepEqual(dashboard.totals.waitBuckets, { under5Minutes: 0, fiveToTenMinutes: 1, tenMinutesOrMore: 0 });
+});
+
 test('counts accepted clients by service-start hour for each workstation', () => {
   const trafficClosed = [
     { Title: 'O-101', Position: 1, TimeStart: '2026-11-28 08:05:00', time_process: 30 },

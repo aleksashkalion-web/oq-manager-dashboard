@@ -113,22 +113,27 @@ export function formatDuration(totalSeconds) {
   return [h, m, s].map((value, index) => index === 0 ? String(value).padStart(2, '0') : String(value).padStart(2, '0')).join(':');
 }
 
-export function buildDashboard({ closed = [], process = [], waiting = [], breaks = [], now = new Date(), timezoneOffsetMinutes = 180 }) {
-  const workstations = Array.from({ length: 9 }, (_, index) => ({
-    position: index + 1,
-    status: 'offline',
+export function buildDashboard({ closed = [], process = [], waiting = [], breaks = [], workstationStates = [], now = new Date(), timezoneOffsetMinutes = 180 }) {
+  const workstations = Array.from({ length: 9 }, (_, index) => {
+    const position = index + 1;
+    const enabled = workstationStates.find(item => Number(item?.position) === position)?.enabled !== false;
+    return {
+    position,
+    enabled,
+    status: enabled ? 'offline' : 'disabled',
     current: null,
     counts: { O: 0, P: 0 },
     seconds: { O: 0, P: 0 },
     hourlyTraffic: Array.from({ length: 14 }, (_, hourIndex) => ({ hour: hourIndex + 8, count: 0 })),
     clientIntervals: [],
     idleSeconds: { queuePresent: 0, queueAbsent: 0 }
-  }));
+    };
+  });
 
   for (const ticket of closed) {
     const card = workstations[Number(ticket.Position) - 1];
     const kind = ticketKind(ticket.Title);
-    if (!card || !kind) continue;
+    if (!card?.enabled || !kind) continue;
     card.counts[kind] += 1;
     card.seconds[kind] += Math.max(0, Number(ticket.time_process) || 0);
     const hour = serviceHour(ticket.TimeStart);
@@ -148,7 +153,7 @@ export function buildDashboard({ closed = [], process = [], waiting = [], breaks
   for (const ticket of process) {
     const card = workstations[Number(ticket.Position) - 1];
     const kind = ticketKind(ticket.Title);
-    if (!card || !kind) continue;
+    if (!card?.enabled || !kind) continue;
     const startedAt = parseSiteDate(ticket.TimeStart, timezoneOffsetMinutes);
     const elapsed = startedAt ? Math.max(0, Math.floor((now.getTime() - startedAt.getTime()) / 1000)) : 0;
     card.current = { ...ticket, kind, elapsedSeconds: elapsed };
@@ -190,6 +195,7 @@ export function buildDashboard({ closed = [], process = [], waiting = [], breaks
   }
   const mergedQueueIntervals = mergeIntervals(queueIntervals, operationEnd);
   for (const card of workstations) {
+    if (!card.enabled) continue;
     const schedule = breaks.find(item => Number(item?.position) === card.position);
     const breakIntervals = [schedule?.break1, schedule?.break2]
       .map(breakOffsetSeconds)
@@ -231,7 +237,10 @@ export function buildDashboard({ closed = [], process = [], waiting = [], breaks
       : 0;
   }
 
-  const servedTickets = [...closed, ...process].filter(ticket => Number.isFinite(Number(ticket.TimeWait)));
+  const servedTickets = [...closed, ...process].filter(ticket => {
+    const card = workstations[Number(ticket.Position) - 1];
+    return card?.enabled && Number.isFinite(Number(ticket.TimeWait));
+  });
   const waitUnder3Count = servedTickets.filter(ticket => Number(ticket.TimeWait) < 180).length;
   totals.waitUnder3Minutes = {
     count: waitUnder3Count,

@@ -98,6 +98,20 @@ async function saveBreakInput(input){
   setTimeout(() => saved?.classList.remove('saved'), 900);
 }
 
+async function toggleWorkstation(button){
+  const position = Number(button.dataset.position);
+  const enabled = button.dataset.enabled !== 'true';
+  button.disabled = true;
+  const response = await fetch('/api/workstations',{
+    method:'PUT',
+    headers:{'content-type':'application/json'},
+    body:JSON.stringify({ position, enabled })
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+  await refresh();
+}
+
 async function selectDate(date){
   if (!date || date > todayDate) return;
   selectedDate = date;
@@ -140,7 +154,8 @@ function renderTotalTraffic(data){
 
 function renderWorkspaces(data){
   workspaces.innerHTML = data.workstations.map(card => {
-    const busy = card.status === 'busy';
+    const enabled = card.enabled !== false;
+    const busy = enabled && card.status === 'busy';
     const overdue = busy && card.current.elapsedSeconds >= 900;
     const traffic = card.hourlyTraffic ?? [];
     const trafficMax = Math.max(1, ...traffic.map(item => item.count));
@@ -151,18 +166,23 @@ function renderWorkspaces(data){
         <span class="traffic-label">${item.hour}</span>
       </div>`).join('')}
     </div>`;
-    const current = busy ? `
+    const current = !enabled
+      ? `<div class="current"><span class="idle-text">Рабочее место выключено</span></div>`
+      : busy ? `
       <div class="current">
         <div><div class="current-ticket">${card.current.Title}</div><small>ожидал ${duration(card.current.TimeWait)}</small></div>
         <div class="timer" data-start="${card.current.TimeStart}" data-base="${card.current.elapsedSeconds}">${duration(card.current.elapsedSeconds)}<small> в работе</small></div>
       </div>` : `<div class="current"><span class="idle-text">Нет активного талона</span></div>`;
-    return `<article class="workspace ${busy ? 'busy' : ''} ${overdue ? 'overdue' : ''}" data-position="${card.position}">
+    return `<article class="workspace ${busy ? 'busy' : ''} ${overdue ? 'overdue' : ''} ${enabled ? '' : 'disabled'}" data-position="${card.position}">
       <div class="workspace-head">
         <div class="workspace-kpis">
           <div class="workspace-title"><span class="workspace-number" aria-label="Рабочее место ${card.position}">${card.position}</span></div>
           <div class="accepted-share" title="Доля принятых талонов рабочего места от общего количества"><span>Доля</span><strong>${card.acceptedSharePercent ?? 0}%</strong></div>
         </div>
-        <span class="status-pill"><i></i>${busy ? 'занято' : 'свободно'}</span>
+        <div class="workspace-state-controls">
+          <button class="workstation-toggle" type="button" data-position="${card.position}" data-enabled="${enabled}" aria-pressed="${enabled}" aria-label="${enabled ? 'Выключить' : 'Включить'} рабочее место ${card.position}" ${data.isHistorical ? 'disabled' : ''}><i></i><span>${enabled ? 'ВКЛ' : 'ВЫКЛ'}</span></button>
+          <span class="status-pill"><i></i>${enabled ? (busy ? 'занято' : 'свободно') : 'не работает'}</span>
+        </div>
       </div>
       ${current}
       ${trafficChart}
@@ -263,6 +283,16 @@ breaksList.addEventListener('change', async event => {
 });
 breaksList.addEventListener('keydown', event => {
   if (event.key === 'Enter' && event.target.matches('input')) event.target.blur();
+});
+workspaces.addEventListener('click', async event => {
+  const button = event.target.closest('.workstation-toggle');
+  if (!button || button.disabled) return;
+  try { await toggleWorkstation(button); }
+  catch (error) {
+    button.disabled = false;
+    toast.textContent = `Не удалось изменить рабочее место: ${error.message}`;
+    toast.hidden = false;
+  }
 });
 (async () => {
   try {

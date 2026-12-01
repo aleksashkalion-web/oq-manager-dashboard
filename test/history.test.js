@@ -53,3 +53,30 @@ test('does not replace a non-empty day with a reset snapshot', async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('allows totals to fall only by data belonging to newly disabled workstations', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'oq-history-'));
+  try {
+    const complete = {
+      totals: { counts: { O: 15, P: 0 } },
+      workstations: [
+        { position: 1, enabled: true, counts: { O: 10, P: 0 } },
+        { position: 2, enabled: true, counts: { O: 5, P: 0 } }
+      ]
+    };
+    const oneDisabled = {
+      totals: { counts: { O: 5, P: 0 } },
+      workstations: [
+        { position: 1, enabled: false, counts: { O: 0, P: 0 } },
+        { position: 2, enabled: true, counts: { O: 5, P: 0 } }
+      ]
+    };
+    await saveDashboardSnapshotIfNotRegressed(directory, '2026-11-28', complete);
+    const result = await saveDashboardSnapshotIfNotRegressed(directory, '2026-11-28', oneDisabled);
+
+    assert.equal(result.saved, true);
+    assert.deepEqual(await loadDashboardSnapshot(directory, '2026-11-28'), oneDisabled);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

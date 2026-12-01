@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { OqClient } from './src/oq-client.js';
 import { buildDashboard } from './src/metrics.js';
 import { loadBreaks, saveWorkstationBreaks } from './src/breaks.js';
+import { loadWorkstationStates, saveWorkstationState } from './src/workstations.js';
 import {
   isDateKey,
   listDashboardDates,
@@ -17,6 +18,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const publicDir = join(root, 'public');
 const historyDir = join(root, 'data', 'history');
 const breaksFile = join(root, 'data', 'breaks.json');
+const workstationsFile = join(root, 'data', 'workstations.json');
 const port = Number(process.env.PORT || 8787);
 const client = new OqClient({
   baseUrl: process.env.OQ_BASE_URL || 'https://line.copy.spb.ru/operator/1/',
@@ -80,13 +82,14 @@ async function liveDashboardData() {
   if (cache && Date.now() - cacheAt < REFRESH_MS) return cache;
   if (loading) return loading;
   loading = (async () => {
-    const [snapshot, breaks] = await Promise.all([
+    const [snapshot, breaks, workstationStates] = await Promise.all([
       process.env.MOCK_DATA === '1' ? Promise.resolve(mockSnapshot()) : client.loadSnapshot(),
-      loadBreaks(breaksFile)
+      loadBreaks(breaksFile),
+      loadWorkstationStates(workstationsFile)
     ]);
     const selectedDate = moscowDateKey(new Date());
     cache = {
-      ...buildDashboard({ ...snapshot, breaks, now: new Date(), timezoneOffsetMinutes: 180 }),
+      ...buildDashboard({ ...snapshot, breaks, workstationStates, now: new Date(), timezoneOffsetMinutes: 180 }),
       mode: process.env.MOCK_DATA === '1' ? 'mock' : 'live',
       selectedDate,
       isHistorical: false
@@ -177,6 +180,22 @@ const server = http.createServer(async (request, response) => {
         cache = null;
         cacheAt = 0;
         return json(response, 200, { breaks: savedBreaks });
+      } catch (error) {
+        return json(response, 400, { error: error.message });
+      }
+    }
+    if (url.pathname === '/api/workstations' && request.method === 'GET') {
+      return json(response, 200, { workstations: await loadWorkstationStates(workstationsFile) });
+    }
+    if (url.pathname === '/api/workstations' && request.method === 'PUT') {
+      try {
+        const chunks = [];
+        for await (const chunk of request) chunks.push(chunk);
+        const input = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        const workstations = await saveWorkstationState(workstationsFile, input);
+        cache = null;
+        cacheAt = 0;
+        return json(response, 200, { workstations });
       } catch (error) {
         return json(response, 400, { error: error.message });
       }
