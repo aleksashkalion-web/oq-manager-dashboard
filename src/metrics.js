@@ -18,14 +18,6 @@ function serviceHour(value = '') {
   return Number.isInteger(hour) && hour >= 8 && hour <= 21 ? hour : null;
 }
 
-function serviceMinute(value = '') {
-  const match = String(value).match(/[ T](\d{2}):(\d{2})/);
-  const hour = match ? Number(match[1]) : NaN;
-  const minute = match ? Number(match[2]) : NaN;
-  if (!Number.isInteger(hour) || !Number.isInteger(minute) || hour < 8 || hour > 21 || minute < 0 || minute > 59) return null;
-  return (hour - 8) * 60 + minute;
-}
-
 function serviceOffsetSeconds(value = '') {
   const match = String(value).match(/[ T](\d{2}):(\d{2}):(\d{2})/);
   const hour = match ? Number(match[1]) : NaN;
@@ -35,15 +27,11 @@ function serviceOffsetSeconds(value = '') {
   return (hour - 8) * 3600 + minute * 60 + second;
 }
 
-function clientTimelineItem(ticket, kind, status, serviceSeconds) {
+function clientInterval(ticket, serviceSeconds) {
   const serviceStartSeconds = serviceOffsetSeconds(ticket.TimeStart);
   if (serviceStartSeconds === null) return null;
   const waitSeconds = Math.max(0, Number(ticket.TimeWait) || 0);
   return {
-    ID: ticket.ID,
-    Title: ticket.Title,
-    kind,
-    status,
     waitStartSeconds: Math.max(0, serviceStartSeconds - waitSeconds),
     serviceStartSeconds,
     serviceEndSeconds: Math.min(14 * 3600, serviceStartSeconds + Math.max(0, serviceSeconds))
@@ -124,8 +112,7 @@ export function buildDashboard({ closed = [], process = [], waiting = [], now = 
     counts: { O: 0, P: 0 },
     seconds: { O: 0, P: 0 },
     hourlyTraffic: Array.from({ length: 14 }, (_, hourIndex) => ({ hour: hourIndex + 8, count: 0 })),
-    minuteTraffic: Array(840).fill(0),
-    clientTimeline: [],
+    clientIntervals: [],
     idleSeconds: { queuePresent: 0, queueAbsent: 0 }
   }));
 
@@ -137,10 +124,8 @@ export function buildDashboard({ closed = [], process = [], waiting = [], now = 
     card.seconds[kind] += Math.max(0, Number(ticket.time_process) || 0);
     const hour = serviceHour(ticket.TimeStart);
     if (hour !== null) card.hourlyTraffic[hour - 8].count += 1;
-    const minute = serviceMinute(ticket.TimeStart);
-    if (minute !== null) card.minuteTraffic[minute] += 1;
-    const timelineItem = clientTimelineItem(ticket, kind, 'closed', Math.max(0, Number(ticket.time_process) || 0));
-    if (timelineItem) card.clientTimeline.push(timelineItem);
+    const interval = clientInterval(ticket, Math.max(0, Number(ticket.time_process) || 0));
+    if (interval) card.clientIntervals.push(interval);
     card.status = 'idle';
   }
 
@@ -163,14 +148,12 @@ export function buildDashboard({ closed = [], process = [], waiting = [], now = 
     card.seconds[kind] += elapsed;
     const hour = serviceHour(ticket.TimeStart);
     if (hour !== null) card.hourlyTraffic[hour - 8].count += 1;
-    const minute = serviceMinute(ticket.TimeStart);
-    if (minute !== null) card.minuteTraffic[minute] += 1;
-    const timelineItem = clientTimelineItem(ticket, kind, 'process', elapsed);
-    if (timelineItem) card.clientTimeline.push(timelineItem);
+    const interval = clientInterval(ticket, elapsed);
+    if (interval) card.clientIntervals.push(interval);
   }
 
   for (const card of workstations) {
-    card.clientTimeline.sort((a, b) => a.serviceStartSeconds - b.serviceStartSeconds);
+    card.clientIntervals.sort((a, b) => a.serviceStartSeconds - b.serviceStartSeconds);
   }
 
   const queue = waiting
@@ -188,7 +171,7 @@ export function buildDashboard({ closed = [], process = [], waiting = [], now = 
   const operationEnd = operationEndSeconds(now, timezoneOffsetMinutes);
   const queueIntervals = [];
   for (const card of workstations) {
-    for (const client of card.clientTimeline) {
+    for (const client of card.clientIntervals) {
       queueIntervals.push([client.waitStartSeconds, client.serviceStartSeconds]);
     }
   }
@@ -198,7 +181,7 @@ export function buildDashboard({ closed = [], process = [], waiting = [], now = 
   }
   const mergedQueueIntervals = mergeIntervals(queueIntervals, operationEnd);
   for (const card of workstations) {
-    const busyIntervals = mergeIntervals(card.clientTimeline.map(client => [client.serviceStartSeconds, client.serviceEndSeconds]), operationEnd);
+    const busyIntervals = mergeIntervals(card.clientIntervals.map(client => [client.serviceStartSeconds, client.serviceEndSeconds]), operationEnd);
     const idleIntervals = complementIntervals(busyIntervals, operationEnd, IDLE_START_SECONDS);
     const queuePresent = intersectionDuration(idleIntervals, mergedQueueIntervals);
     card.idleSeconds = {
@@ -217,13 +200,9 @@ export function buildDashboard({ closed = [], process = [], waiting = [], now = 
   }, { counts: { O: 0, P: 0 }, seconds: { O: 0, P: 0 }, busy: 0, queue: queue.length });
 
   totals.hourlyTraffic = Array.from({ length: 14 }, (_, hourIndex) => ({ hour: hourIndex + 8, count: 0 }));
-  totals.minuteTraffic = Array(840).fill(0);
   for (const card of workstations) {
     card.hourlyTraffic.forEach((bucket, index) => {
       totals.hourlyTraffic[index].count += bucket.count;
-    });
-    card.minuteTraffic.forEach((count, index) => {
-      totals.minuteTraffic[index] += count;
     });
   }
 
@@ -247,6 +226,8 @@ export function buildDashboard({ closed = [], process = [], waiting = [], now = 
     fiveToTenMinutes: servedTickets.filter(ticket => Number(ticket.TimeWait) >= 300 && Number(ticket.TimeWait) < 600).length,
     tenMinutesOrMore: servedTickets.filter(ticket => Number(ticket.TimeWait) >= 600).length
   };
+
+  for (const card of workstations) delete card.clientIntervals;
 
   return {
     generatedAt: now.toISOString(),
