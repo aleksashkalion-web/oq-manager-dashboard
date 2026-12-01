@@ -241,6 +241,10 @@ export function buildDashboard({ closed = [], process = [], waiting = [], breaks
     const card = workstations[Number(ticket.Position) - 1];
     return card?.enabled && Number.isFinite(Number(ticket.TimeWait));
   });
+  totals.totalWaitSeconds = servedTickets.reduce(
+    (sum, ticket) => sum + Math.max(0, Number(ticket.TimeWait) || 0),
+    queue.reduce((sum, ticket) => sum + ticket.waitSeconds, 0)
+  );
   const waitUnder3Count = servedTickets.filter(ticket => Number(ticket.TimeWait) < 180).length;
   totals.waitUnder3Minutes = {
     count: waitUnder3Count,

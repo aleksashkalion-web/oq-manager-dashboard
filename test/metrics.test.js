@@ -132,6 +132,11 @@ test('sorts the queue by creation time and calculates waiting seconds', () => {
   assert.deepEqual(dashboard.queue.map(item => item.waitSeconds), [300, 120]);
 });
 
+test('sums queue waiting time for served and currently waiting tickets', () => {
+  const dashboard = buildDashboard({ closed, process, waiting, now, timezoneOffsetMinutes: 180 });
+  assert.equal(dashboard.totals.totalWaitSeconds, 1155);
+});
+
 test('formats long durations without wrapping at 24 hours', () => {
   assert.equal(formatDuration(27 * 3600 + 65), '27:01:05');
 });

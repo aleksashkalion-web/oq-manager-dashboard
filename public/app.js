@@ -31,6 +31,11 @@ const durationWithoutSeconds = value => {
 };
 const durationMinutes = value => `${Math.floor(Math.max(0, Number(value) || 0) / 60)} мин.`;
 const durationMinutesOrDash = value => Number.isFinite(Number(value)) ? durationMinutes(value) : '—';
+const durationCompact = value => {
+  const minutes = Math.floor(Math.max(0, Number(value) || 0) / 60);
+  const hours = Math.floor(minutes / 60);
+  return hours ? `${hours} ч ${minutes % 60} м` : `${minutes} мин.`;
+};
 const timeOnly = value => value ? new Intl.DateTimeFormat('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'}).format(new Date(value)) : '—';
 const displayDate = value => value ? value.split('-').reverse().join('.') : 'Дата';
 
@@ -133,6 +138,7 @@ function adjacentDate(direction){
 function renderSummary(data){
   const cards = [
     ['ВОО', `${data.totals.waitUnder3Minutes?.percent ?? 0}%`],
+    ['Ожидание', durationCompact(data.totals.totalWaitSeconds)],
     ['< 5 мин', data.totals.waitBuckets?.under5Minutes ?? 0],
     ['5-10 мин', data.totals.waitBuckets?.fiveToTenMinutes ?? 0],
     ['> 10 мин', data.totals.waitBuckets?.tenMinutesOrMore ?? 0],
