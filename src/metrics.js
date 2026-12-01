@@ -50,6 +50,15 @@ function clockOffsetSeconds(value = '') {
   return (Number(match[1]) - 8) * 3600 + Number(match[2]) * 60 + Number(match[3]);
 }
 
+function breakOffsetSeconds(value = '') {
+  const match = String(value).match(/^(\d{2}):(\d{2})$/);
+  if (!match) return null;
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  if (hour > 23 || minute > 59) return null;
+  return (hour - 8) * 3600 + minute * 60;
+}
+
 function mergeIntervals(intervals, endSeconds) {
   const normalized = intervals
     .map(([start, end]) => [Math.max(0, start), Math.min(endSeconds, end)])
@@ -104,7 +113,7 @@ export function formatDuration(totalSeconds) {
   return [h, m, s].map((value, index) => index === 0 ? String(value).padStart(2, '0') : String(value).padStart(2, '0')).join(':');
 }
 
-export function buildDashboard({ closed = [], process = [], waiting = [], now = new Date(), timezoneOffsetMinutes = 180 }) {
+export function buildDashboard({ closed = [], process = [], waiting = [], breaks = [], now = new Date(), timezoneOffsetMinutes = 180 }) {
   const workstations = Array.from({ length: 9 }, (_, index) => ({
     position: index + 1,
     status: 'offline',
@@ -181,8 +190,16 @@ export function buildDashboard({ closed = [], process = [], waiting = [], now = 
   }
   const mergedQueueIntervals = mergeIntervals(queueIntervals, operationEnd);
   for (const card of workstations) {
-    const busyIntervals = mergeIntervals(card.clientIntervals.map(client => [client.serviceStartSeconds, client.serviceEndSeconds]), operationEnd);
-    const idleIntervals = complementIntervals(busyIntervals, operationEnd, IDLE_START_SECONDS);
+    const schedule = breaks.find(item => Number(item?.position) === card.position);
+    const breakIntervals = [schedule?.break1, schedule?.break2]
+      .map(breakOffsetSeconds)
+      .filter(start => start !== null)
+      .map(start => [start, start + 30 * 60]);
+    const unavailableIntervals = mergeIntervals([
+      ...card.clientIntervals.map(client => [client.serviceStartSeconds, client.serviceEndSeconds]),
+      ...breakIntervals
+    ], operationEnd);
+    const idleIntervals = complementIntervals(unavailableIntervals, operationEnd, IDLE_START_SECONDS);
     const queuePresent = intersectionDuration(idleIntervals, mergedQueueIntervals);
     card.idleSeconds = {
       queuePresent,

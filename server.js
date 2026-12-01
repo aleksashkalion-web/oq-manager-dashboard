@@ -80,10 +80,13 @@ async function liveDashboardData() {
   if (cache && Date.now() - cacheAt < REFRESH_MS) return cache;
   if (loading) return loading;
   loading = (async () => {
-    const snapshot = process.env.MOCK_DATA === '1' ? mockSnapshot() : await client.loadSnapshot();
+    const [snapshot, breaks] = await Promise.all([
+      process.env.MOCK_DATA === '1' ? Promise.resolve(mockSnapshot()) : client.loadSnapshot(),
+      loadBreaks(breaksFile)
+    ]);
     const selectedDate = moscowDateKey(new Date());
     cache = {
-      ...buildDashboard({ ...snapshot, now: new Date(), timezoneOffsetMinutes: 180 }),
+      ...buildDashboard({ ...snapshot, breaks, now: new Date(), timezoneOffsetMinutes: 180 }),
       mode: process.env.MOCK_DATA === '1' ? 'mock' : 'live',
       selectedDate,
       isHistorical: false
@@ -170,7 +173,10 @@ const server = http.createServer(async (request, response) => {
         const chunks = [];
         for await (const chunk of request) chunks.push(chunk);
         const input = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
-        return json(response, 200, { breaks: await saveWorkstationBreaks(breaksFile, input) });
+        const savedBreaks = await saveWorkstationBreaks(breaksFile, input);
+        cache = null;
+        cacheAt = 0;
+        return json(response, 200, { breaks: savedBreaks });
       } catch (error) {
         return json(response, 400, { error: error.message });
       }
