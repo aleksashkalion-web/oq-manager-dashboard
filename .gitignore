@@ -4,6 +4,7 @@ node_modules/
 logs/
 data/history/*.json
 !data/history/.gitkeep
+data/breaks.json
 automation/*.plist
 .screenshot-chrome-profile/
 *.zip

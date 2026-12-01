@@ -9,6 +9,7 @@ const dateButton = document.querySelector('#date-button');
 const datePicker = document.querySelector('#date-picker');
 const datePrev = document.querySelector('#date-prev');
 const dateNext = document.querySelector('#date-next');
+const breaksList = document.querySelector('#breaks-list');
 let latestData = null;
 let selectedDate = null;
 let todayDate = null;
@@ -51,6 +52,50 @@ async function loadDates(){
   const requestedDate = new URLSearchParams(location.search).get('date');
   selectedDate = requestedDate || todayDate;
   updateDateControls();
+}
+
+function renderBreaks(items){
+  breaksList.innerHTML = items.map(item => `<div class="break-row">
+    <strong>${item.position}</strong>
+    <input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="${item.break1}" data-position="${item.position}" data-slot="break1" aria-label="Рабочее место ${item.position}, первый перерыв">
+    <input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="${item.break2}" data-position="${item.position}" data-slot="break2" aria-label="Рабочее место ${item.position}, второй перерыв">
+  </div>`).join('');
+}
+
+async function loadBreaks(){
+  const response = await fetch('/api/breaks',{cache:'no-store'});
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+  renderBreaks(data.breaks);
+}
+
+async function saveBreakInput(input){
+  const row = input.closest('.break-row');
+  const values = [...row.querySelectorAll('input')];
+  const payload = {
+    position: Number(input.dataset.position),
+    break1: values.find(item => item.dataset.slot === 'break1').value.trim(),
+    break2: values.find(item => item.dataset.slot === 'break2').value.trim()
+  };
+  const validTime = value => value === '' || /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
+  if (!validTime(payload.break1) || !validTime(payload.break2)) {
+    input.classList.add('invalid');
+    toast.textContent = 'Введите время в формате ЧЧ:ММ';
+    toast.hidden = false;
+    return;
+  }
+  input.classList.remove('invalid');
+  const response = await fetch('/api/breaks',{
+    method:'PUT',
+    headers:{'content-type':'application/json'},
+    body:JSON.stringify(payload)
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+  renderBreaks(data.breaks);
+  const saved = breaksList.querySelector(`input[data-position="${payload.position}"][data-slot="${input.dataset.slot}"]`);
+  saved?.classList.add('saved');
+  setTimeout(() => saved?.classList.remove('saved'), 900);
 }
 
 async function selectDate(date){
@@ -208,10 +253,21 @@ dateNext.addEventListener('click', () => {
   const date = adjacentDate(1);
   if (date) selectDate(date);
 });
+breaksList.addEventListener('change', async event => {
+  if (!event.target.matches('input')) return;
+  try { await saveBreakInput(event.target); }
+  catch (error) {
+    toast.textContent = `Не удалось сохранить перерыв: ${error.message}`;
+    toast.hidden = false;
+  }
+});
+breaksList.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && event.target.matches('input')) event.target.blur();
+});
 (async () => {
   try {
     await loadDates();
-    await refresh();
+    await Promise.all([refresh(), loadBreaks()]);
   } catch (error) {
     sync.className = 'sync error';
     sync.querySelector('span').textContent = 'Нет синхронизации';

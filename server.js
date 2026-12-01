@@ -4,6 +4,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { OqClient } from './src/oq-client.js';
 import { buildDashboard } from './src/metrics.js';
+import { loadBreaks, saveWorkstationBreaks } from './src/breaks.js';
 import {
   isDateKey,
   listDashboardDates,
@@ -15,6 +16,7 @@ import {
 const root = fileURLToPath(new URL('.', import.meta.url));
 const publicDir = join(root, 'public');
 const historyDir = join(root, 'data', 'history');
+const breaksFile = join(root, 'data', 'breaks.json');
 const port = Number(process.env.PORT || 8787);
 const client = new OqClient({
   baseUrl: process.env.OQ_BASE_URL || 'https://line.copy.spb.ru/operator/1/',
@@ -160,6 +162,19 @@ const server = http.createServer(async (request, response) => {
     }
 
     const url = new URL(request.url, `http://${request.headers.host}`);
+    if (url.pathname === '/api/breaks' && request.method === 'GET') {
+      return json(response, 200, { breaks: await loadBreaks(breaksFile) });
+    }
+    if (url.pathname === '/api/breaks' && request.method === 'PUT') {
+      try {
+        const chunks = [];
+        for await (const chunk of request) chunks.push(chunk);
+        const input = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+        return json(response, 200, { breaks: await saveWorkstationBreaks(breaksFile, input) });
+      } catch (error) {
+        return json(response, 400, { error: error.message });
+      }
+    }
     if (url.pathname === '/api/dashboard') {
       try { return json(response, 200, await dashboardData(url.searchParams.get('date'))); }
       catch (error) { return json(response, error.statusCode || 502, { error: error.message, generatedAt: new Date().toISOString() }); }

@@ -31,7 +31,8 @@
   .metric-label{gap:3px;font-size:8px;margin-bottom:0;white-space:nowrap;min-width:0;width:100%}
   .ticket-dot{width:16px;height:16px;border-radius:4px;font-size:8px;flex:none}
   .metric-line{gap:3px;width:100%;justify-content:space-between}.metric-line strong{font-size:11px}.metric-line span{font-size:8px}.metric.average .metric-line{justify-content:flex-end}
-  .queue-section{grid-column:2;grid-row:1 / span 2;margin:0;min-height:0;display:flex;flex-direction:column}
+  .side-column{grid-column:2;grid-row:1 / span 2;display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:7px;min-height:0}
+  .queue-section{grid-column:auto;grid-row:auto;margin:0;min-height:0;display:flex;flex-direction:column}
   .section-heading{margin:0 0 6px;align-items:center}.section-heading .eyebrow{display:none}.section-heading h2{font-size:12px}
   .queue-count{font-size:7px;padding:4px 6px}
   .queue-table-wrap{min-height:0;flex:1;overflow:auto;border-radius:8px}
@@ -55,6 +56,10 @@
 
 
 
+
+/* Manual break schedule */
+.side-column{display:grid;gap:12px}.breaks-section{min-height:0;padding:10px;border:1px solid var(--border);border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,.012));display:flex;flex-direction:column;overflow:hidden}.breaks-head,.break-row{display:grid;grid-template-columns:16px repeat(2,minmax(0,1fr));align-items:center;gap:3px}.breaks-head{height:13px;color:var(--quiet);font-size:7px;text-align:center}.breaks-list{min-height:0;overflow:auto;display:grid;grid-auto-rows:17px;gap:1px}.break-row strong{color:var(--secondary);font:500 7px "JetBrains Mono",monospace;text-align:center}.break-row input{width:100%;height:16px;min-width:0;padding:0 2px;border:1px solid var(--border);border-radius:4px;background:rgba(255,255,255,.035);color:var(--text);font:500 7px "JetBrains Mono",monospace;text-align:center;outline:0}.break-row input:focus{border-color:rgba(113,112,255,.55);background:rgba(113,112,255,.08)}.break-row input.invalid{border-color:#ff4358;color:#ff9aa5}.break-row input.saved{border-color:#29b76f;color:#73f4ae}.break-row input::placeholder{color:#4f535b}
+@media (min-width:700px){.breaks-section{padding:5px 6px;border-radius:8px}.breaks-section .section-heading{margin-bottom:2px}.breaks-head,.break-row{grid-template-columns:10px repeat(2,minmax(0,1fr));gap:2px}.breaks-head{height:9px;font-size:5px}.breaks-list{grid-auto-rows:14px}.break-row input{height:13px;border-radius:3px;font-size:6px;padding:0 1px}.break-row strong{font-size:6px}}
 
 /* Four compact secondary metrics below O/P totals */
 .metrics-extended{grid-template-columns:repeat(4,minmax(0,1fr))}.metrics-extended .metric-total{grid-column:span 2}.metrics-extended .metric-mini{padding-left:4px;padding-right:4px}.metrics-extended .metric-mini .metric-label{justify-content:center}.metrics-extended .metric-mini .metric-label>span:not(.ticket-dot){display:none}.metrics-extended .metric-mini .metric-line{justify-content:center;white-space:nowrap}.metrics-extended .idle-queue{border-color:rgba(255,67,88,.24);background:rgba(255,67,88,.055)}.metrics-extended .idle-empty{border-color:rgba(41,183,111,.2);background:rgba(41,183,111,.045)}.metrics-extended .queue-dot{color:#ff6678;background:rgba(255,67,88,.15)}.metrics-extended .empty-dot{color:#69dd9d;background:rgba(41,183,111,.14)}.clock-icon{position:relative;display:block;width:9px;height:9px;border:1.3px solid currentColor;border-radius:50%}.clock-icon::before,.clock-icon::after{content:"";position:absolute;left:50%;top:50%;width:1px;border-radius:1px;background:currentColor;transform-origin:50% 100%}.clock-icon::before{height:3px;transform:translate(-50%,-100%)}.clock-icon::after{height:2.5px;transform:translate(-50%,-100%) rotate(120deg)}
