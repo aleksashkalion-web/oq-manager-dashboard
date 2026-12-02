@@ -82,12 +82,12 @@ async function liveDashboardData() {
   if (cache && Date.now() - cacheAt < REFRESH_MS) return cache;
   if (loading) return loading;
   loading = (async () => {
+    const selectedDate = moscowDateKey(new Date());
     const [snapshot, breaks, workstationStates] = await Promise.all([
       process.env.MOCK_DATA === '1' ? Promise.resolve(mockSnapshot()) : client.loadSnapshot(),
-      loadBreaks(breaksFile),
+      loadBreaks(breaksFile, selectedDate),
       loadWorkstationStates(workstationsFile)
     ]);
-    const selectedDate = moscowDateKey(new Date());
     cache = {
       ...buildDashboard({ ...snapshot, breaks, workstationStates, now: new Date(), timezoneOffsetMinutes: 180 }),
       mode: process.env.MOCK_DATA === '1' ? 'mock' : 'live',
@@ -169,17 +169,22 @@ const server = http.createServer(async (request, response) => {
 
     const url = new URL(request.url, `http://${request.headers.host}`);
     if (url.pathname === '/api/breaks' && request.method === 'GET') {
-      return json(response, 200, { breaks: await loadBreaks(breaksFile) });
+      const date = url.searchParams.get('date') || moscowDateKey(new Date());
+      try { return json(response, 200, { date, breaks: await loadBreaks(breaksFile, date) }); }
+      catch (error) { return json(response, 400, { error: error.message }); }
     }
     if (url.pathname === '/api/breaks' && request.method === 'PUT') {
       try {
         const chunks = [];
         for await (const chunk of request) chunks.push(chunk);
         const input = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
-        const savedBreaks = await saveWorkstationBreaks(breaksFile, input);
-        cache = null;
-        cacheAt = 0;
-        return json(response, 200, { breaks: savedBreaks });
+        const date = input.date;
+        const savedBreaks = await saveWorkstationBreaks(breaksFile, date, input);
+        if (date === moscowDateKey(new Date())) {
+          cache = null;
+          cacheAt = 0;
+        }
+        return json(response, 200, { date, breaks: savedBreaks });
       } catch (error) {
         return json(response, 400, { error: error.message });
       }

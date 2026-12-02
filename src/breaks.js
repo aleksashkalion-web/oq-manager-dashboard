@@ -7,6 +7,18 @@ const emptyBreaks = () => Array.from({ length: 9 }, (_, index) => ({
   break2: ''
 }));
 
+function validDateKey(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return false;
+  const [year, month, day] = String(value).split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
+function requireDateKey(value) {
+  if (!validDateKey(value)) throw new Error('Некорректный формат даты перерывов');
+  return String(value);
+}
+
 function normalizeTime(value) {
   const time = String(value ?? '').trim();
   if (time === '') return '';
@@ -35,29 +47,44 @@ function normalizeBreaks(value) {
   return result;
 }
 
-export async function loadBreaks(filePath) {
+async function loadStore(filePath) {
   try {
-    return normalizeBreaks(JSON.parse(await readFile(filePath, 'utf8')));
+    const parsed = JSON.parse(await readFile(filePath, 'utf8'));
+    if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') return {};
+    return Object.fromEntries(
+      Object.entries(parsed)
+        .filter(([dateKey]) => validDateKey(dateKey))
+        .map(([dateKey, value]) => [dateKey, normalizeBreaks(value)])
+    );
   } catch (error) {
-    if (error.code === 'ENOENT' || error instanceof SyntaxError) return emptyBreaks();
+    if (error.code === 'ENOENT' || error instanceof SyntaxError) return {};
     throw error;
   }
 }
 
-export async function saveWorkstationBreaks(filePath, input) {
+export async function loadBreaks(filePath, dateKey) {
+  const date = requireDateKey(dateKey);
+  const store = await loadStore(filePath);
+  return store[date] || emptyBreaks();
+}
+
+export async function saveWorkstationBreaks(filePath, dateKey, input) {
+  const date = requireDateKey(dateKey);
   const position = Number(input?.position);
   if (!Number.isInteger(position) || position < 1 || position > 9) {
     throw new Error('Некорректный номер рабочего места');
   }
-  const breaks = await loadBreaks(filePath);
+  const store = await loadStore(filePath);
+  const breaks = store[date] || emptyBreaks();
   breaks[position - 1] = {
     position,
     break1: normalizeTime(input.break1),
     break2: normalizeTime(input.break2)
   };
+  store[date] = breaks;
   await mkdir(dirname(filePath), { recursive: true });
   const temporary = `${filePath}.tmp`;
-  await writeFile(temporary, `${JSON.stringify(breaks, null, 2)}\n`, 'utf8');
+  await writeFile(temporary, `${JSON.stringify(store, null, 2)}\n`, 'utf8');
   await rename(temporary, filePath);
   return breaks;
 }

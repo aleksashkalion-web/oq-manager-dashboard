@@ -68,7 +68,7 @@ function renderBreaks(items){
 }
 
 async function loadBreaks(){
-  const response = await fetch('/api/breaks',{cache:'no-store'});
+  const response = await fetch(`/api/breaks?date=${encodeURIComponent(selectedDate)}`,{cache:'no-store'});
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
   renderBreaks(data.breaks);
@@ -78,6 +78,7 @@ async function saveBreakInput(input){
   const row = input.closest('.break-row');
   const values = [...row.querySelectorAll('input')];
   const payload = {
+    date: selectedDate,
     position: Number(input.dataset.position),
     break1: values.find(item => item.dataset.slot === 'break1').value.trim(),
     break2: values.find(item => item.dataset.slot === 'break2').value.trim()
@@ -125,7 +126,7 @@ async function selectDate(date){
   else url.searchParams.set('date', date);
   history.replaceState({}, '', url);
   updateDateControls();
-  await refresh();
+  await Promise.all([refresh(), loadBreaks()]);
 }
 
 function adjacentDate(direction){
