@@ -218,9 +218,17 @@ export function buildDashboard({ closed = [], process = [], waiting = [], breaks
     acc.counts.P += card.counts.P;
     acc.seconds.O += card.seconds.O;
     acc.seconds.P += card.seconds.P;
+    acc.idleSeconds.queuePresent += card.idleSeconds.queuePresent;
+    acc.idleSeconds.queueAbsent += card.idleSeconds.queueAbsent;
     if (card.status === 'busy') acc.busy += 1;
     return acc;
-  }, { counts: { O: 0, P: 0 }, seconds: { O: 0, P: 0 }, busy: 0, queue: queue.length });
+  }, {
+    counts: { O: 0, P: 0 },
+    seconds: { O: 0, P: 0 },
+    idleSeconds: { queuePresent: 0, queueAbsent: 0 },
+    busy: 0,
+    queue: queue.length
+  });
 
   totals.hourlyTraffic = Array.from({ length: 14 }, (_, hourIndex) => ({ hour: hourIndex + 8, count: 0 }));
   for (const card of workstations) {

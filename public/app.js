@@ -139,13 +139,14 @@ function renderSummary(data){
   const cards = [
     ['ВОО', `${data.totals.waitUnder3Minutes?.percent ?? 0}%`],
     ['Ожидание', durationCompact(data.totals.totalWaitSeconds)],
+    ['<i class="clock-icon" aria-hidden="true"></i>Простой', durationCompact(data.totals.idleSeconds?.queuePresent), 'summary-idle', 'Общее время без активного талона при наличии талонов в очереди'],
     ['< 5 мин', data.totals.waitBuckets?.under5Minutes ?? 0],
     ['5-10 мин', data.totals.waitBuckets?.fiveToTenMinutes ?? 0],
     ['> 10 мин', data.totals.waitBuckets?.tenMinutesOrMore ?? 0],
     ['Принято O', data.totals.counts.O],
     ['Принято P', data.totals.counts.P]
   ];
-  summary.innerHTML = cards.map(([label,value]) => `<div class="summary-card"><span>${label}</span><strong>${value}</strong></div>`).join('');
+  summary.innerHTML = cards.map(([label,value,className = '',title = '']) => `<div class="summary-card ${className}"${title ? ` title="${title}"` : ''}><span class="summary-card-label">${label}</span><strong>${value}</strong></div>`).join('');
 }
 
 function renderTotalTraffic(data){

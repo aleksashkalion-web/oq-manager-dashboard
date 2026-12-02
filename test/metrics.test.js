@@ -111,6 +111,19 @@ test('splits workstation idle time by whether clients were waiting in the queue'
   assert.deepEqual(dashboard.workstations[1].idleSeconds, { queuePresent: 180, queueAbsent: 420 });
 });
 
+test('sums idle time with a live queue across enabled workstations', () => {
+  const idleNow = new Date('2026-11-28T06:10:00Z');
+  const idleClosed = [
+    { ID: 401, Title: 'O-401', Position: 1, TimeStart: '2026-11-28 09:03:00', TimeWait: 60, time_process: 120 }
+  ];
+  const idleWaiting = [
+    { ID: 402, Title: 'P-402', Position: 0, Created: '2026-11-28 09:08:00' }
+  ];
+  const dashboard = buildDashboard({ closed: idleClosed, process: [], waiting: idleWaiting, now: idleNow, timezoneOffsetMinutes: 180 });
+
+  assert.equal(dashboard.totals.idleSeconds.queuePresent, 1620);
+});
+
 test('excludes two fixed 30-minute workstation breaks from idle time', () => {
   const breakNow = new Date('2026-11-28T08:00:00Z');
   const dashboard = buildDashboard({
