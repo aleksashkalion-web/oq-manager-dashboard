@@ -141,6 +141,7 @@ function renderSummary(data){
     ['ВОО', `${data.totals.waitUnder3Minutes?.percent ?? 0}%`],
     ['Ожидание', durationCompact(data.totals.totalWaitSeconds)],
     ['<i class="clock-icon" aria-hidden="true"></i>Простой', durationCompact(data.totals.idleSeconds?.queuePresent), 'summary-idle', 'Общее время без активного талона при наличии талонов в очереди'],
+    ['<i class="clock-icon" aria-hidden="true"></i>Нет очереди', durationCompact(data.totals.idleSeconds?.queueAbsent), 'summary-idle-empty', 'Общее время без активного талона при отсутствии талонов в очереди'],
     ['< 5 мин', data.totals.waitBuckets?.under5Minutes ?? 0],
     ['5-10 мин', data.totals.waitBuckets?.fiveToTenMinutes ?? 0],
     ['> 10 мин', data.totals.waitBuckets?.tenMinutesOrMore ?? 0],

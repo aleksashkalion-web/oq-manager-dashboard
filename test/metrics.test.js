@@ -145,6 +145,7 @@ test('sums idle time with a live queue across enabled workstations', () => {
   const dashboard = buildDashboard({ closed: idleClosed, process: [], waiting: idleWaiting, now: idleNow, timezoneOffsetMinutes: 180 });
 
   assert.equal(dashboard.totals.idleSeconds.queuePresent, 540);
+  assert.equal(dashboard.totals.idleSeconds.queueAbsent, 1140);
 });
 
 test('excludes two fixed 30-minute workstation breaks from idle time', () => {
