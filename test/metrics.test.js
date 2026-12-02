@@ -97,31 +97,54 @@ test('aggregates hourly traffic across all workstations', () => {
   ]);
 });
 
+test('limits idle time to each workstation weekday schedule', () => {
+  const mondayBeforeOpening = buildDashboard({ closed: [], process: [], waiting: [], now: new Date('2026-11-30T06:30:00Z'), timezoneOffsetMinutes: 180 });
+  assert.deepEqual(mondayBeforeOpening.workstations[0].idleSeconds, { queuePresent: 0, queueAbsent: 0 });
+  assert.deepEqual(mondayBeforeOpening.workstations[4].idleSeconds, { queuePresent: 0, queueAbsent: 30 * 60 });
+
+  const monday = buildDashboard({ closed: [], process: [], waiting: [], now: new Date('2026-11-30T10:00:00Z'), timezoneOffsetMinutes: 180 });
+  assert.deepEqual(monday.workstations[0].idleSeconds, { queuePresent: 0, queueAbsent: 3 * 3600 });
+  assert.deepEqual(monday.workstations[2].idleSeconds, { queuePresent: 0, queueAbsent: 1 * 3600 });
+  assert.deepEqual(monday.workstations[3].idleSeconds, { queuePresent: 0, queueAbsent: 2.5 * 3600 });
+  assert.deepEqual(monday.workstations[4].idleSeconds, { queuePresent: 0, queueAbsent: 4 * 3600 });
+
+  const tuesdayAfterClose = buildDashboard({ closed: [], process: [], waiting: [], now: new Date('2026-12-01T18:00:00Z'), timezoneOffsetMinutes: 180 });
+  assert.deepEqual(tuesdayAfterClose.workstations[0].idleSeconds, { queuePresent: 0, queueAbsent: 9 * 3600 });
+  assert.deepEqual(tuesdayAfterClose.workstations[2].idleSeconds, { queuePresent: 0, queueAbsent: 9 * 3600 });
+  assert.deepEqual(tuesdayAfterClose.workstations[3].idleSeconds, { queuePresent: 0, queueAbsent: 8.5 * 3600 });
+  assert.deepEqual(tuesdayAfterClose.workstations[4].idleSeconds, { queuePresent: 0, queueAbsent: 12 * 3600 });
+
+  const saturday = buildDashboard({ closed: [], process: [], waiting: [], now: new Date('2026-12-05T10:00:00Z'), timezoneOffsetMinutes: 180 });
+  assert.deepEqual(saturday.workstations[0].idleSeconds, { queuePresent: 0, queueAbsent: 0 });
+  assert.deepEqual(saturday.workstations[4].idleSeconds, { queuePresent: 0, queueAbsent: 4 * 3600 });
+  assert.deepEqual(saturday.workstations[7].idleSeconds, { queuePresent: 0, queueAbsent: 0 });
+});
+
 test('splits workstation idle time by whether clients were waiting in the queue', () => {
   const idleNow = new Date('2026-11-28T06:10:00Z');
   const idleClosed = [
-    { ID: 401, Title: 'O-401', Position: 1, TimeStart: '2026-11-28 09:03:00', TimeWait: 60, time_process: 120 }
+    { ID: 401, Title: 'O-401', Position: 5, TimeStart: '2026-11-28 09:03:00', TimeWait: 60, time_process: 120 }
   ];
   const idleWaiting = [
     { ID: 402, Title: 'P-402', Position: 0, Created: '2026-11-28 09:08:00' }
   ];
   const dashboard = buildDashboard({ closed: idleClosed, process: [], waiting: idleWaiting, now: idleNow, timezoneOffsetMinutes: 180 });
 
-  assert.deepEqual(dashboard.workstations[0].idleSeconds, { queuePresent: 180, queueAbsent: 300 });
-  assert.deepEqual(dashboard.workstations[1].idleSeconds, { queuePresent: 180, queueAbsent: 420 });
+  assert.deepEqual(dashboard.workstations[4].idleSeconds, { queuePresent: 180, queueAbsent: 300 });
+  assert.deepEqual(dashboard.workstations[5].idleSeconds, { queuePresent: 180, queueAbsent: 420 });
 });
 
 test('sums idle time with a live queue across enabled workstations', () => {
   const idleNow = new Date('2026-11-28T06:10:00Z');
   const idleClosed = [
-    { ID: 401, Title: 'O-401', Position: 1, TimeStart: '2026-11-28 09:03:00', TimeWait: 60, time_process: 120 }
+    { ID: 401, Title: 'O-401', Position: 5, TimeStart: '2026-11-28 09:03:00', TimeWait: 60, time_process: 120 }
   ];
   const idleWaiting = [
     { ID: 402, Title: 'P-402', Position: 0, Created: '2026-11-28 09:08:00' }
   ];
   const dashboard = buildDashboard({ closed: idleClosed, process: [], waiting: idleWaiting, now: idleNow, timezoneOffsetMinutes: 180 });
 
-  assert.equal(dashboard.totals.idleSeconds.queuePresent, 1620);
+  assert.equal(dashboard.totals.idleSeconds.queuePresent, 540);
 });
 
 test('excludes two fixed 30-minute workstation breaks from idle time', () => {
@@ -130,13 +153,13 @@ test('excludes two fixed 30-minute workstation breaks from idle time', () => {
     closed: [],
     process: [],
     waiting: [],
-    breaks: [{ position: 1, break1: '09:30', break2: '10:30' }],
+    breaks: [{ position: 5, break1: '09:30', break2: '10:30' }],
     now: breakNow,
     timezoneOffsetMinutes: 180
   });
 
-  assert.deepEqual(dashboard.workstations[0].idleSeconds, { queuePresent: 0, queueAbsent: 3600 });
-  assert.deepEqual(dashboard.workstations[1].idleSeconds, { queuePresent: 0, queueAbsent: 7200 });
+  assert.deepEqual(dashboard.workstations[4].idleSeconds, { queuePresent: 0, queueAbsent: 3600 });
+  assert.deepEqual(dashboard.workstations[5].idleSeconds, { queuePresent: 0, queueAbsent: 7200 });
 });
 
 test('sorts the queue by creation time and calculates waiting seconds', () => {

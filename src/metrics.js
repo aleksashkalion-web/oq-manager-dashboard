@@ -5,7 +5,26 @@ function parseSiteDate(value, offsetMinutes) {
   return Number.isNaN(utcMs) ? null : new Date(utcMs);
 }
 
-const IDLE_START_SECONDS = 60 * 60; // 09:00 relative to the 08:00 dashboard timeline
+const WORKSTATION_SCHEDULES = {
+  1: { 1: [600, 1140], 2: [600, 1140], 3: [600, 1140], 4: [600, 1140], 5: [600, 1140] },
+  2: { 1: [600, 1140], 2: [600, 1140], 3: [600, 1140], 4: [600, 1140], 5: [600, 1140] },
+  3: { 1: [720, 1260], 2: [660, 1200], 3: [660, 1200], 4: [720, 1260], 5: [660, 1200] },
+  4: { 1: [630, 1140], 2: [630, 1140], 3: [630, 1140], 4: [630, 1140], 5: [630, 1140] },
+  5: { 0: [540, 1260], 1: [540, 1260], 2: [540, 1260], 3: [540, 1260], 4: [540, 1260], 5: [540, 1260], 6: [540, 1260] },
+  6: { 0: [540, 1260], 1: [540, 1260], 2: [540, 1260], 3: [540, 1260], 4: [540, 1260], 5: [540, 1260], 6: [540, 1260] },
+  7: { 0: [540, 1260], 1: [540, 1260], 2: [540, 1260], 3: [540, 1260], 4: [540, 1260], 5: [540, 1260], 6: [540, 1260] }
+};
+
+function workstationWorkingWindow(position, now, offsetMinutes) {
+  const local = new Date(now.getTime() + offsetMinutes * 60_000);
+  const interval = WORKSTATION_SCHEDULES[position]?.[local.getUTCDay()];
+  if (!interval) return null;
+  const [startMinutes, endMinutes] = interval;
+  return {
+    startSeconds: (startMinutes - 8 * 60) * 60,
+    endSeconds: (endMinutes - 8 * 60) * 60
+  };
+}
 
 function ticketKind(title = '') {
   const kind = String(title).trim().charAt(0).toUpperCase();
@@ -196,6 +215,10 @@ export function buildDashboard({ closed = [], process = [], waiting = [], breaks
   const mergedQueueIntervals = mergeIntervals(queueIntervals, operationEnd);
   for (const card of workstations) {
     if (!card.enabled) continue;
+    const workingWindow = workstationWorkingWindow(card.position, now, timezoneOffsetMinutes);
+    if (!workingWindow) continue;
+    const cardOperationEnd = Math.min(operationEnd, workingWindow.endSeconds);
+    if (cardOperationEnd <= workingWindow.startSeconds) continue;
     const schedule = breaks.find(item => Number(item?.position) === card.position);
     const breakIntervals = [schedule?.break1, schedule?.break2]
       .map(breakOffsetSeconds)
@@ -204,8 +227,8 @@ export function buildDashboard({ closed = [], process = [], waiting = [], breaks
     const unavailableIntervals = mergeIntervals([
       ...card.clientIntervals.map(client => [client.serviceStartSeconds, client.serviceEndSeconds]),
       ...breakIntervals
-    ], operationEnd);
-    const idleIntervals = complementIntervals(unavailableIntervals, operationEnd, IDLE_START_SECONDS);
+    ], cardOperationEnd);
+    const idleIntervals = complementIntervals(unavailableIntervals, cardOperationEnd, workingWindow.startSeconds);
     const queuePresent = intersectionDuration(idleIntervals, mergedQueueIntervals);
     card.idleSeconds = {
       queuePresent,
