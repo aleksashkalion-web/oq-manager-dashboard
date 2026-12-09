@@ -64,6 +64,7 @@ function renderBreaks(items){
     <strong>${item.position}</strong>
     <input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="${item.break1}" data-position="${item.position}" data-slot="break1" aria-label="Рабочее место ${item.position}, первый перерыв">
     <input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="${item.break2}" data-position="${item.position}" data-slot="break2" aria-label="Рабочее место ${item.position}, второй перерыв">
+    <input class="break-range" type="text" maxlength="11" placeholder="--:–––:--" value="${item.break3Start && item.break3End ? `${item.break3Start}-${item.break3End}` : ''}" data-position="${item.position}" data-slot="break3" aria-label="Рабочее место ${item.position}, дополнительный перерыв: начало и завершение">
   </div>`).join('');
 }
 
@@ -77,16 +78,22 @@ async function loadBreaks(){
 async function saveBreakInput(input){
   const row = input.closest('.break-row');
   const values = [...row.querySelectorAll('input')];
+  const rangeValue = values.find(item => item.dataset.slot === 'break3').value.trim();
+  const rangeMatch = rangeValue.match(/^((?:[01]\d|2[0-3]):[0-5]\d)[-–]((?:[01]\d|2[0-3]):[0-5]\d)$/);
+  const toMinutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+  const rangeOrdered = !rangeMatch || toMinutes(rangeMatch[2]) > toMinutes(rangeMatch[1]);
   const payload = {
     date: selectedDate,
     position: Number(input.dataset.position),
     break1: values.find(item => item.dataset.slot === 'break1').value.trim(),
-    break2: values.find(item => item.dataset.slot === 'break2').value.trim()
+    break2: values.find(item => item.dataset.slot === 'break2').value.trim(),
+    break3Start: rangeMatch?.[1] || '',
+    break3End: rangeMatch?.[2] || ''
   };
   const validTime = value => value === '' || /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
-  if (!validTime(payload.break1) || !validTime(payload.break2)) {
+  if (!validTime(payload.break1) || !validTime(payload.break2) || (rangeValue !== '' && (!rangeMatch || !rangeOrdered))) {
     input.classList.add('invalid');
-    toast.textContent = 'Введите время в формате ЧЧ:ММ';
+    toast.textContent = 'Введите время в формате ЧЧ:ММ, диапазон — ЧЧ:ММ-ЧЧ:ММ';
     toast.hidden = false;
     return;
   }

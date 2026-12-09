@@ -4,7 +4,9 @@ import { dirname } from 'node:path';
 const emptyBreaks = () => Array.from({ length: 9 }, (_, index) => ({
   position: index + 1,
   break1: '',
-  break2: ''
+  break2: '',
+  break3Start: '',
+  break3End: ''
 }));
 
 function validDateKey(value) {
@@ -28,6 +30,18 @@ function normalizeTime(value) {
   return time;
 }
 
+function normalizeAdditionalBreak(startValue, endValue) {
+  const start = normalizeTime(startValue);
+  const end = normalizeTime(endValue);
+  if (!start && !end) return { break3Start: '', break3End: '' };
+  if (!start || !end) throw new Error('Укажите время начала и завершения дополнительного перерыва');
+  const toMinutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+  if (toMinutes(end) <= toMinutes(start)) {
+    throw new Error('Завершение дополнительного перерыва должно быть позже начала');
+  }
+  return { break3Start: start, break3End: end };
+}
+
 function normalizeBreaks(value) {
   const result = emptyBreaks();
   if (!Array.isArray(value)) return result;
@@ -35,10 +49,12 @@ function normalizeBreaks(value) {
     const position = Number(item?.position);
     if (!Number.isInteger(position) || position < 1 || position > 9) continue;
     try {
+      const additional = normalizeAdditionalBreak(item.break3Start, item.break3End);
       result[position - 1] = {
         position,
         break1: normalizeTime(item.break1),
-        break2: normalizeTime(item.break2)
+        break2: normalizeTime(item.break2),
+        ...additional
       };
     } catch {
       // Ignore malformed retained rows and keep a safe empty default.
@@ -76,10 +92,12 @@ export async function saveWorkstationBreaks(filePath, dateKey, input) {
   }
   const store = await loadStore(filePath);
   const breaks = store[date] || emptyBreaks();
+  const additional = normalizeAdditionalBreak(input.break3Start, input.break3End);
   breaks[position - 1] = {
     position,
     break1: normalizeTime(input.break1),
-    break2: normalizeTime(input.break2)
+    break2: normalizeTime(input.break2),
+    ...additional
   };
   store[date] = breaks;
   await mkdir(dirname(filePath), { recursive: true });

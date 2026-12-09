@@ -163,6 +163,19 @@ test('excludes two fixed 30-minute workstation breaks from idle time', () => {
   assert.deepEqual(dashboard.workstations[5].idleSeconds, { queuePresent: 0, queueAbsent: 7200 });
 });
 
+test('excludes a third break using its manually entered start and end', () => {
+  const dashboard = buildDashboard({
+    closed: [],
+    process: [],
+    waiting: [],
+    breaks: [{ position: 5, break1: '', break2: '', break3Start: '09:15', break3End: '10:00' }],
+    now: new Date('2026-11-28T08:00:00Z'),
+    timezoneOffsetMinutes: 180
+  });
+
+  assert.deepEqual(dashboard.workstations[4].idleSeconds, { queuePresent: 0, queueAbsent: 4500 });
+});
+
 test('sorts the queue by creation time and calculates waiting seconds', () => {
   const dashboard = buildDashboard({ closed, process, waiting, now, timezoneOffsetMinutes: 180 });
   assert.deepEqual(dashboard.queue.map(item => item.Title), ['P-002', 'O-004']);

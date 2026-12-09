@@ -224,6 +224,11 @@ export function buildDashboard({ closed = [], process = [], waiting = [], breaks
       .map(breakOffsetSeconds)
       .filter(start => start !== null)
       .map(start => [start, start + 30 * 60]);
+    const additionalStart = breakOffsetSeconds(schedule?.break3Start);
+    const additionalEnd = breakOffsetSeconds(schedule?.break3End);
+    if (additionalStart !== null && additionalEnd !== null && additionalEnd > additionalStart) {
+      breakIntervals.push([additionalStart, additionalEnd]);
+    }
     const unavailableIntervals = mergeIntervals([
       ...card.clientIntervals.map(client => [client.serviceStartSeconds, client.serviceEndSeconds]),
       ...breakIntervals
