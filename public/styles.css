@@ -75,4 +75,4 @@
 @media (min-width:700px) and (max-height:520px){.metrics-extended .metric-mini.average{padding-left:1px;padding-right:1px}.metrics-extended .average .average-short{font-size:4.5px}.metrics-extended .average .metric-label{gap:1px}.metrics-extended .average .metric-line span{font-size:5px}}
 
 /* Future hourly traffic */
-.traffic-hour.traffic-future .traffic-count,.traffic-hour.traffic-future .traffic-label{color:#fff}.traffic-bar.traffic-future{height:1px;background:#fff;box-shadow:0 0 4px rgba(255,255,255,.35)}
+.traffic-hour.traffic-future .traffic-count,.traffic-hour.traffic-future .traffic-label{color:var(--quiet)}.traffic-bar.traffic-future{height:1px;background:var(--quiet);box-shadow:none}
