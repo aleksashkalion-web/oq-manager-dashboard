@@ -1,3 +1,5 @@
+import { moscowHour, trafficAppearance } from './traffic.js?v=1';
+
 const workspaces = document.querySelector('#workspaces');
 const queue = document.querySelector('#queue');
 const empty = document.querySelector('#empty');
@@ -158,14 +160,23 @@ function renderSummary(data){
   summary.innerHTML = cards.map(([label,value,className = '',title = '']) => `<div class="summary-card ${className}"${title ? ` title="${title}"` : ''}><span class="summary-card-label">${label}</span><strong>${value}</strong></div>`).join('');
 }
 
+function renderTrafficHour(item, trafficMax, data){
+  const appearance = trafficAppearance(item, {
+    selectedDate: data.selectedDate || selectedDate,
+    todayDate,
+    currentHour: moscowHour(data.generatedAt)
+  });
+  return `<div class="traffic-hour ${appearance.bucketClass}" title="${item.hour}:00 — ${item.count} клиентов">
+    <span class="traffic-count">${item.count}</span>
+    <span class="traffic-bar-track"><i class="traffic-bar ${appearance.barClass}" style="--traffic-level:${item.count / trafficMax}"></i></span>
+    <span class="traffic-label">${item.hour}</span>
+  </div>`;
+}
+
 function renderTotalTraffic(data){
   const traffic = data.totals.hourlyTraffic ?? [];
   const trafficMax = Math.max(1, ...traffic.map(item => item.count));
-  totalTraffic.innerHTML = traffic.map(item => `<div class="traffic-hour" title="${item.hour}:00 — ${item.count} клиентов">
-    <span class="traffic-count">${item.count}</span>
-    <span class="traffic-bar-track"><i class="traffic-bar ${item.count === 0 ? 'traffic-zero' : item.count <= 3 ? 'traffic-low' : 'traffic-high'}" style="--traffic-level:${item.count / trafficMax}"></i></span>
-    <span class="traffic-label">${item.hour}</span>
-  </div>`).join('');
+  totalTraffic.innerHTML = traffic.map(item => renderTrafficHour(item, trafficMax, data)).join('');
 }
 
 function renderWorkspaces(data){
@@ -176,11 +187,7 @@ function renderWorkspaces(data){
     const traffic = card.hourlyTraffic ?? [];
     const trafficMax = Math.max(1, ...traffic.map(item => item.count));
     const trafficChart = `<div class="traffic-chart" aria-label="Почасовой трафик рабочего места ${card.position}">
-      ${traffic.map(item => `<div class="traffic-hour" title="${item.hour}:00 — ${item.count} клиентов">
-        <span class="traffic-count">${item.count}</span>
-        <span class="traffic-bar-track"><i class="traffic-bar ${item.count === 0 ? 'traffic-zero' : item.count <= 3 ? 'traffic-low' : 'traffic-high'}" style="--traffic-level:${item.count / trafficMax}"></i></span>
-        <span class="traffic-label">${item.hour}</span>
-      </div>`).join('')}
+      ${traffic.map(item => renderTrafficHour(item, trafficMax, data)).join('')}
     </div>`;
     const current = !enabled
       ? `<div class="current"><span class="idle-text">Рабочее место выключено</span></div>`
