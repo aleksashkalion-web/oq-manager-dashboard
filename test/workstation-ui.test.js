@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { workstationTotalMetric } from '../public/workstation-ui.js';
+
+const css = await readFile(new URL('../public/styles.css', import.meta.url), 'utf8');
 
 test('renders workstation total in count, service, label, duration order', () => {
   const html = workstationTotalMetric('O', 12, '03 ч. 25 мин.');
@@ -15,4 +18,9 @@ test('renders the same single-line format for P totals', () => {
   assert.match(html, /metric-p-total/);
   assert.match(html, /metric-total-line/);
   assert.match(html, />4<.*>P<.*>Всего<.*>01 ч\. 08 мин\.</s);
+});
+
+test('prevents total metric items from shrinking into each other', () => {
+  assert.match(css, /\.metric-total-line>\*\{flex:none\}/);
+  assert.match(css, /\.metrics-extended \.metric-total\{[^}]*overflow:hidden/);
 });
