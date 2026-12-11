@@ -1,5 +1,6 @@
 import { moscowHour, trafficAppearance } from './traffic.js?v=1';
 import { breakSlotRows, buildBreakPayload } from './breaks-ui.js?v=3';
+import { workstationTotalMetric } from './workstation-ui.js?v=1';
 
 const workspaces = document.querySelector('#workspaces');
 const queue = document.querySelector('#queue');
@@ -207,8 +208,8 @@ function renderWorkspaces(data){
       ${current}
       ${trafficChart}
       <div class="metrics metrics-extended">
-        <div class="metric metric-total metric-o-total"><div class="metric-label"><span class="ticket-dot o">O</span><span>Всего</span></div><div class="metric-line"><strong>${card.counts.O}</strong><span>${durationWithoutSeconds(card.seconds.O)}</span></div></div>
-        <div class="metric metric-total metric-p-total"><div class="metric-label"><span class="ticket-dot p">P</span><span>Всего</span></div><div class="metric-line"><strong>${card.counts.P}</strong><span>${durationWithoutSeconds(card.seconds.P)}</span></div></div>
+        ${workstationTotalMetric('O', card.counts.O, durationWithoutSeconds(card.seconds.O))}
+        ${workstationTotalMetric('P', card.counts.P, durationWithoutSeconds(card.seconds.P))}
         <div class="metric metric-mini average" title="Среднее время талонов O"><div class="metric-label"><span class="ticket-dot o">O</span><span class="average-short">Сред.</span></div><div class="metric-line"><span>${durationMinutes(card.averages?.O ?? 0)}</span></div></div>
         <div class="metric metric-mini average" title="Среднее время талонов P"><div class="metric-label"><span class="ticket-dot p">P</span><span class="average-short">Сред.</span></div><div class="metric-line"><span>${durationMinutes(card.averages?.P ?? 0)}</span></div></div>
         <div class="metric metric-mini idle-metric idle-queue" title="Время без активного талона при наличии талонов в очереди"><div class="metric-label"><span class="ticket-dot idle-dot queue-dot"><i class="clock-icon" aria-hidden="true"></i></span><span>Очередь</span></div><div class="metric-line"><span>${durationMinutesOrDash(card.idleSeconds?.queuePresent)}</span></div></div>

@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { workstationTotalMetric } from '../public/workstation-ui.js';
+
+test('renders workstation total in count, service, label, duration order', () => {
+  const html = workstationTotalMetric('O', 12, '03 ч. 25 мин.');
+  assert.match(html, /metric-o-total/);
+  assert.ok(html.indexOf('>12<') < html.indexOf('>O<'));
+  assert.ok(html.indexOf('>O<') < html.indexOf('>Всего<'));
+  assert.ok(html.indexOf('>Всего<') < html.indexOf('>03 ч. 25 мин.<'));
+});
+
+test('renders the same single-line format for P totals', () => {
+  const html = workstationTotalMetric('P', 4, '01 ч. 08 мин.');
+  assert.match(html, /metric-p-total/);
+  assert.match(html, /metric-total-line/);
+  assert.match(html, />4<.*>P<.*>Всего<.*>01 ч\. 08 мин\.</s);
+});
