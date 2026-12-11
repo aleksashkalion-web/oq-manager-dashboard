@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBreakPayload } from '../public/breaks-ui.js';
+import { breakSlotRows, buildBreakPayload } from '../public/breaks-ui.js';
+
+test('groups break inputs into rows 1–3 and 4–6', () => {
+  assert.deepEqual(breakSlotRows, [
+    ['break1', 'break2', 'break3'],
+    ['break4', 'break5', 'break6']
+  ]);
+});
 
 test('builds a payload with two fixed lunches and four variable breaks', () => {
   const result = buildBreakPayload('2026-12-10', 4, {

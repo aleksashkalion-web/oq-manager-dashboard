@@ -1,5 +1,5 @@
 import { moscowHour, trafficAppearance } from './traffic.js?v=1';
-import { buildBreakPayload } from './breaks-ui.js?v=1';
+import { breakSlotRows, buildBreakPayload } from './breaks-ui.js?v=2';
 
 const workspaces = document.querySelector('#workspaces');
 const queue = document.querySelector('#queue');
@@ -66,11 +66,16 @@ function renderBreaks(items){
   const rangeValue = (item, number) => item[`break${number}Start`] && item[`break${number}End`]
     ? `${item[`break${number}Start`]}-${item[`break${number}End`]}`
     : '';
+  const inputHtml = (item, slot) => {
+    const number = Number(slot.replace('break', ''));
+    if (number <= 2) {
+      return `<input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="${item[slot]}" data-position="${item.position}" data-slot="${slot}" aria-label="Рабочее место ${item.position}, обед ${number} на 30 минут">`;
+    }
+    return `<input class="break-range" type="text" maxlength="11" placeholder="--:--–--:--" value="${rangeValue(item, number)}" data-position="${item.position}" data-slot="${slot}" aria-label="Рабочее место ${item.position}, перерыв ${number}: начало и завершение">`;
+  };
   breaksList.innerHTML = items.map(item => `<div class="break-row">
     <strong>${item.position}</strong>
-    <input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="${item.break1}" data-position="${item.position}" data-slot="break1" aria-label="Рабочее место ${item.position}, первый обед на 30 минут">
-    <input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="${item.break2}" data-position="${item.position}" data-slot="break2" aria-label="Рабочее место ${item.position}, второй обед на 30 минут">
-    ${[3,4,5,6].map(number => `<input class="break-range" type="text" maxlength="11" placeholder="--:--–--:--" value="${rangeValue(item, number)}" data-position="${item.position}" data-slot="break${number}" aria-label="Рабочее место ${item.position}, перерыв ${number}: начало и завершение">`).join('')}
+    <div class="break-input-grid">${breakSlotRows.flatMap(row => row.map(slot => inputHtml(item, slot))).join('')}</div>
   </div>`).join('');
 }
 

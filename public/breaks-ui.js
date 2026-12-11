@@ -1,4 +1,8 @@
 const variableBreakSlots = ['break3', 'break4', 'break5', 'break6'];
+export const breakSlotRows = [
+  ['break1', 'break2', 'break3'],
+  ['break4', 'break5', 'break6']
+];
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const rangePattern = /^((?:[01]\d|2[0-3]):[0-5]\d)[-–]((?:[01]\d|2[0-3]):[0-5]\d)$/;
 const toMinutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
