@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { breakSlotRows, buildBreakPayload } from '../public/breaks-ui.js';
 
-test('groups break inputs into rows 1–3 and 4–6', () => {
+test('groups break inputs into two columns of three', () => {
   assert.deepEqual(breakSlotRows, [
-    ['break1', 'break2', 'break3'],
-    ['break4', 'break5', 'break6']
+    ['break1', 'break4'],
+    ['break2', 'break5'],
+    ['break3', 'break6']
   ]);
 });
 

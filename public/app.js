@@ -1,5 +1,5 @@
 import { moscowHour, trafficAppearance } from './traffic.js?v=1';
-import { breakSlotRows, buildBreakPayload } from './breaks-ui.js?v=2';
+import { breakSlotRows, buildBreakPayload } from './breaks-ui.js?v=3';
 
 const workspaces = document.querySelector('#workspaces');
 const queue = document.querySelector('#queue');
