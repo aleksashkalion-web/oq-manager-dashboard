@@ -6,8 +6,16 @@ const emptyBreaks = () => Array.from({ length: 9 }, (_, index) => ({
   break1: '',
   break2: '',
   break3Start: '',
-  break3End: ''
+  break3End: '',
+  break4Start: '',
+  break4End: '',
+  break5Start: '',
+  break5End: '',
+  break6Start: '',
+  break6End: ''
 }));
+
+const variableBreakNumbers = [3, 4, 5, 6];
 
 function validDateKey(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return false;
@@ -30,16 +38,26 @@ function normalizeTime(value) {
   return time;
 }
 
-function normalizeAdditionalBreak(startValue, endValue) {
+function normalizeAdditionalBreak(startValue, endValue, number) {
   const start = normalizeTime(startValue);
   const end = normalizeTime(endValue);
-  if (!start && !end) return { break3Start: '', break3End: '' };
+  const startKey = `break${number}Start`;
+  const endKey = `break${number}End`;
+  if (!start && !end) return { [startKey]: '', [endKey]: '' };
   if (!start || !end) throw new Error('Укажите время начала и завершения дополнительного перерыва');
   const toMinutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
   if (toMinutes(end) <= toMinutes(start)) {
     throw new Error('Завершение дополнительного перерыва должно быть позже начала');
   }
-  return { break3Start: start, break3End: end };
+  return { [startKey]: start, [endKey]: end };
+}
+
+function normalizeVariableBreaks(value) {
+  return Object.assign({}, ...variableBreakNumbers.map(number => normalizeAdditionalBreak(
+    value?.[`break${number}Start`],
+    value?.[`break${number}End`],
+    number
+  )));
 }
 
 function normalizeBreaks(value) {
@@ -49,7 +67,7 @@ function normalizeBreaks(value) {
     const position = Number(item?.position);
     if (!Number.isInteger(position) || position < 1 || position > 9) continue;
     try {
-      const additional = normalizeAdditionalBreak(item.break3Start, item.break3End);
+      const additional = normalizeVariableBreaks(item);
       result[position - 1] = {
         position,
         break1: normalizeTime(item.break1),
@@ -92,7 +110,7 @@ export async function saveWorkstationBreaks(filePath, dateKey, input) {
   }
   const store = await loadStore(filePath);
   const breaks = store[date] || emptyBreaks();
-  const additional = normalizeAdditionalBreak(input.break3Start, input.break3End);
+  const additional = normalizeVariableBreaks(input);
   breaks[position - 1] = {
     position,
     break1: normalizeTime(input.break1),

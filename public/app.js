@@ -1,4 +1,5 @@
 import { moscowHour, trafficAppearance } from './traffic.js?v=1';
+import { buildBreakPayload } from './breaks-ui.js?v=1';
 
 const workspaces = document.querySelector('#workspaces');
 const queue = document.querySelector('#queue');
@@ -62,11 +63,14 @@ async function loadDates(){
 }
 
 function renderBreaks(items){
+  const rangeValue = (item, number) => item[`break${number}Start`] && item[`break${number}End`]
+    ? `${item[`break${number}Start`]}-${item[`break${number}End`]}`
+    : '';
   breaksList.innerHTML = items.map(item => `<div class="break-row">
     <strong>${item.position}</strong>
-    <input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="${item.break1}" data-position="${item.position}" data-slot="break1" aria-label="Рабочее место ${item.position}, первый перерыв">
-    <input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="${item.break2}" data-position="${item.position}" data-slot="break2" aria-label="Рабочее место ${item.position}, второй перерыв">
-    <input class="break-range" type="text" maxlength="11" placeholder="--:–––:--" value="${item.break3Start && item.break3End ? `${item.break3Start}-${item.break3End}` : ''}" data-position="${item.position}" data-slot="break3" aria-label="Рабочее место ${item.position}, дополнительный перерыв: начало и завершение">
+    <input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="${item.break1}" data-position="${item.position}" data-slot="break1" aria-label="Рабочее место ${item.position}, первый обед на 30 минут">
+    <input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="${item.break2}" data-position="${item.position}" data-slot="break2" aria-label="Рабочее место ${item.position}, второй обед на 30 минут">
+    ${[3,4,5,6].map(number => `<input class="break-range" type="text" maxlength="11" placeholder="--:--–--:--" value="${rangeValue(item, number)}" data-position="${item.position}" data-slot="break${number}" aria-label="Рабочее место ${item.position}, перерыв ${number}: начало и завершение">`).join('')}
   </div>`).join('');
 }
 
@@ -79,36 +83,24 @@ async function loadBreaks(){
 
 async function saveBreakInput(input){
   const row = input.closest('.break-row');
-  const values = [...row.querySelectorAll('input')];
-  const rangeValue = values.find(item => item.dataset.slot === 'break3').value.trim();
-  const rangeMatch = rangeValue.match(/^((?:[01]\d|2[0-3]):[0-5]\d)[-–]((?:[01]\d|2[0-3]):[0-5]\d)$/);
-  const toMinutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
-  const rangeOrdered = !rangeMatch || toMinutes(rangeMatch[2]) > toMinutes(rangeMatch[1]);
-  const payload = {
-    date: selectedDate,
-    position: Number(input.dataset.position),
-    break1: values.find(item => item.dataset.slot === 'break1').value.trim(),
-    break2: values.find(item => item.dataset.slot === 'break2').value.trim(),
-    break3Start: rangeMatch?.[1] || '',
-    break3End: rangeMatch?.[2] || ''
-  };
-  const validTime = value => value === '' || /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
-  if (!validTime(payload.break1) || !validTime(payload.break2) || (rangeValue !== '' && (!rangeMatch || !rangeOrdered))) {
-    input.classList.add('invalid');
+  const inputs = [...row.querySelectorAll('input')];
+  const values = Object.fromEntries(inputs.map(field => [field.dataset.slot, field.value]));
+  const result = buildBreakPayload(selectedDate, input.dataset.position, values);
+  inputs.forEach(field => field.classList.toggle('invalid', result.invalidSlots.includes(field.dataset.slot)));
+  if (!result.valid) {
     toast.textContent = 'Введите время в формате ЧЧ:ММ, диапазон — ЧЧ:ММ-ЧЧ:ММ';
     toast.hidden = false;
     return;
   }
-  input.classList.remove('invalid');
   const response = await fetch('/api/breaks',{
     method:'PUT',
     headers:{'content-type':'application/json'},
-    body:JSON.stringify(payload)
+    body:JSON.stringify(result.payload)
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
   renderBreaks(data.breaks);
-  const saved = breaksList.querySelector(`input[data-position="${payload.position}"][data-slot="${input.dataset.slot}"]`);
+  const saved = breaksList.querySelector(`input[data-position="${result.payload.position}"][data-slot="${input.dataset.slot}"]`);
   saved?.classList.add('saved');
   setTimeout(() => saved?.classList.remove('saved'), 900);
 }

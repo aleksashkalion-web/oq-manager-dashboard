@@ -224,10 +224,12 @@ export function buildDashboard({ closed = [], process = [], waiting = [], breaks
       .map(breakOffsetSeconds)
       .filter(start => start !== null)
       .map(start => [start, start + 30 * 60]);
-    const additionalStart = breakOffsetSeconds(schedule?.break3Start);
-    const additionalEnd = breakOffsetSeconds(schedule?.break3End);
-    if (additionalStart !== null && additionalEnd !== null && additionalEnd > additionalStart) {
-      breakIntervals.push([additionalStart, additionalEnd]);
+    for (const number of [3, 4, 5, 6]) {
+      const additionalStart = breakOffsetSeconds(schedule?.[`break${number}Start`]);
+      const additionalEnd = breakOffsetSeconds(schedule?.[`break${number}End`]);
+      if (additionalStart !== null && additionalEnd !== null && additionalEnd > additionalStart) {
+        breakIntervals.push([additionalStart, additionalEnd]);
+      }
     }
     const unavailableIntervals = mergeIntervals([
       ...card.clientIntervals.map(client => [client.serviceStartSeconds, client.serviceEndSeconds]),
