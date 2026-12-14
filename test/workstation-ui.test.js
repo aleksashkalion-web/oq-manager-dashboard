@@ -34,6 +34,6 @@ test('uses the same font sizes for totals and average metrics', () => {
 });
 
 test('makes total metric tiles half-height in compact dashboard layouts', () => {
-  assert.match(css, /@media \(min-width:700px\)\{[^}]*\.metrics-extended \.metric-total\{height:20px/);
+  assert.match(css, /@media \(min-width:700px\)\{[^}]*\.metrics-extended \.metric-total\{height:20px;align-self:end/);
   assert.match(css, /@media \(min-width:700px\) and \(max-height:520px\)\{[^}]*\.metrics-extended \.metric-total\{height:7px/);
 });
