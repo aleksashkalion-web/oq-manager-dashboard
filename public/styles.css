@@ -80,3 +80,8 @@
 
 /* Future hourly traffic */
 .traffic-hour.traffic-future .traffic-count,.traffic-hour.traffic-future .traffic-label{color:var(--quiet)}.traffic-bar.traffic-future{height:1px;background:var(--quiet);box-shadow:none}
+
+/* Date-scoped break inputs inside each workstation card */
+.workspace-breaks{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;min-width:0}.workspace-breaks input{width:100%;min-width:0;height:16px;padding:0 2px;border:1px solid var(--border);border-radius:3px;background:rgba(255,255,255,.035);color:var(--secondary);font:500 6.5px "JetBrains Mono",monospace;text-align:center;outline:0}.workspace-breaks input.break-range{font-size:5px;letter-spacing:-.08em}.workspace-breaks input:focus{border-color:rgba(113,112,255,.7);background:rgba(113,112,255,.12);color:var(--text)}.workspace-breaks input.invalid{border-color:#ff4358;color:#ff9aa5}.workspace-breaks input.saved{border-color:#29b76f;color:#73f4ae}.workspace-breaks input::placeholder{color:#62666d;opacity:1}
+@media (min-width:700px){.side-column{grid-template-rows:minmax(0,1fr);gap:0}.queue-section{height:100%}.metrics-extended{position:relative}.workspace-breaks{position:absolute;z-index:2;left:0;right:0;top:0;height:16px}}
+@media (min-width:700px) and (max-height:520px){.workspace-breaks{height:6px;gap:1px}.workspace-breaks input{height:6px;padding:0;border-radius:2px;font-size:3.2px;line-height:6px}.workspace-breaks input.break-range{font-size:2.5px;letter-spacing:-.1em}}

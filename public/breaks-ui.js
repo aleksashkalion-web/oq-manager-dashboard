@@ -1,4 +1,5 @@
 const variableBreakSlots = ['break3', 'break4', 'break5', 'break6'];
+export const breakSlots = ['break1', 'break2', 'break3', 'break4', 'break5', 'break6'];
 export const breakSlotRows = [
   ['break1', 'break4'],
   ['break2', 'break5'],
@@ -7,6 +8,22 @@ export const breakSlotRows = [
 const timePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const rangePattern = /^((?:[01]\d|2[0-3]):[0-5]\d)[-–]((?:[01]\d|2[0-3]):[0-5]\d)$/;
 const toMinutes = value => Number(value.slice(0, 2)) * 60 + Number(value.slice(3));
+
+const rangeValue = (item, number) => item?.[`break${number}Start`] && item?.[`break${number}End`]
+  ? `${item[`break${number}Start`]}-${item[`break${number}End`]}`
+  : '';
+
+function breakInputHtml(item, slot) {
+  const number = Number(slot.replace('break', ''));
+  if (number <= 2) {
+    return `<input type="text" inputmode="numeric" maxlength="5" placeholder="${number}" value="${item?.[slot] ?? ''}" data-position="${item.position}" data-slot="${slot}" aria-label="Рабочее место ${item.position}, обед ${number} на 30 минут">`;
+  }
+  return `<input class="break-range" type="text" maxlength="11" placeholder="${number}" value="${rangeValue(item, number)}" data-position="${item.position}" data-slot="${slot}" aria-label="Рабочее место ${item.position}, перерыв ${number}: начало и завершение">`;
+}
+
+export function workstationBreaksHtml(item) {
+  return `<div class="workspace-breaks break-row" data-position="${item.position}" aria-label="Перерывы рабочего места ${item.position}">${breakSlots.map(slot => breakInputHtml(item, slot)).join('')}</div>`;
+}
 
 export function buildBreakPayload(date, position, values) {
   const payload = {

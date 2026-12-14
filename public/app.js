@@ -1,5 +1,5 @@
 import { moscowHour, trafficAppearance } from './traffic.js?v=1';
-import { breakSlotRows, buildBreakPayload } from './breaks-ui.js?v=3';
+import { buildBreakPayload, workstationBreaksHtml } from './breaks-ui.js?v=4';
 import { workstationTotalMetric } from './workstation-ui.js?v=1';
 
 const workspaces = document.querySelector('#workspaces');
@@ -13,8 +13,8 @@ const dateButton = document.querySelector('#date-button');
 const datePicker = document.querySelector('#date-picker');
 const datePrev = document.querySelector('#date-prev');
 const dateNext = document.querySelector('#date-next');
-const breaksList = document.querySelector('#breaks-list');
 let latestData = null;
+let breaksByPosition = new Map();
 let selectedDate = null;
 let todayDate = null;
 let availableDates = [];
@@ -63,28 +63,16 @@ async function loadDates(){
   updateDateControls();
 }
 
-function renderBreaks(items){
-  const rangeValue = (item, number) => item[`break${number}Start`] && item[`break${number}End`]
-    ? `${item[`break${number}Start`]}-${item[`break${number}End`]}`
-    : '';
-  const inputHtml = (item, slot) => {
-    const number = Number(slot.replace('break', ''));
-    if (number <= 2) {
-      return `<input type="text" inputmode="numeric" maxlength="5" placeholder="--:--" value="${item[slot]}" data-position="${item.position}" data-slot="${slot}" aria-label="Рабочее место ${item.position}, обед ${number} на 30 минут">`;
-    }
-    return `<input class="break-range" type="text" maxlength="11" placeholder="--:--–--:--" value="${rangeValue(item, number)}" data-position="${item.position}" data-slot="${slot}" aria-label="Рабочее место ${item.position}, перерыв ${number}: начало и завершение">`;
-  };
-  breaksList.innerHTML = items.map(item => `<div class="break-row">
-    <strong>${item.position}</strong>
-    <div class="break-input-grid">${breakSlotRows.flatMap(row => row.map(slot => inputHtml(item, slot))).join('')}</div>
-  </div>`).join('');
+function setBreaks(items){
+  breaksByPosition = new Map(items.map(item => [Number(item.position), item]));
+  if (latestData) renderWorkspaces(latestData);
 }
 
 async function loadBreaks(){
   const response = await fetch(`/api/breaks?date=${encodeURIComponent(selectedDate)}`,{cache:'no-store'});
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-  renderBreaks(data.breaks);
+  setBreaks(data.breaks);
 }
 
 async function saveBreakInput(input){
@@ -105,8 +93,8 @@ async function saveBreakInput(input){
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-  renderBreaks(data.breaks);
-  const saved = breaksList.querySelector(`input[data-position="${result.payload.position}"][data-slot="${input.dataset.slot}"]`);
+  setBreaks(data.breaks);
+  const saved = workspaces.querySelector(`input[data-position="${result.payload.position}"][data-slot="${input.dataset.slot}"]`);
   saved?.classList.add('saved');
   setTimeout(() => saved?.classList.remove('saved'), 900);
 }
@@ -178,6 +166,14 @@ function renderTotalTraffic(data){
 }
 
 function renderWorkspaces(data){
+  const activeInput = document.activeElement?.matches?.('.workspace-breaks input') ? document.activeElement : null;
+  const focused = activeInput ? {
+    position: activeInput.dataset.position,
+    slot: activeInput.dataset.slot,
+    value: activeInput.value,
+    selectionStart: activeInput.selectionStart,
+    selectionEnd: activeInput.selectionEnd
+  } : null;
   workspaces.innerHTML = data.workstations.map(card => {
     const enabled = card.enabled !== false;
     const busy = enabled && card.status === 'busy';
@@ -208,6 +204,7 @@ function renderWorkspaces(data){
       ${current}
       ${trafficChart}
       <div class="metrics metrics-extended">
+        ${workstationBreaksHtml(breaksByPosition.get(Number(card.position)) ?? {position: card.position})}
         ${workstationTotalMetric('O', card.counts.O, durationWithoutSeconds(card.seconds.O))}
         ${workstationTotalMetric('P', card.counts.P, durationWithoutSeconds(card.seconds.P))}
         <div class="metric metric-mini average" title="Среднее время талонов O"><div class="metric-label"><span class="ticket-dot o">O</span><span class="average-short">Сред.</span></div><div class="metric-line"><span>${durationMinutes(card.averages?.O ?? 0)}</span></div></div>
@@ -217,6 +214,14 @@ function renderWorkspaces(data){
       </div>
     </article>`;
   }).join('');
+  if (focused) {
+    const input = workspaces.querySelector(`input[data-position="${focused.position}"][data-slot="${focused.slot}"]`);
+    if (input) {
+      input.value = focused.value;
+      input.focus({preventScroll:true});
+      input.setSelectionRange(focused.selectionStart, focused.selectionEnd);
+    }
+  }
 }
 
 function renderQueue(data){
@@ -294,16 +299,16 @@ dateNext.addEventListener('click', () => {
   const date = adjacentDate(1);
   if (date) selectDate(date);
 });
-breaksList.addEventListener('change', async event => {
-  if (!event.target.matches('input')) return;
+workspaces.addEventListener('change', async event => {
+  if (!event.target.matches('.workspace-breaks input')) return;
   try { await saveBreakInput(event.target); }
   catch (error) {
     toast.textContent = `Не удалось сохранить перерыв: ${error.message}`;
     toast.hidden = false;
   }
 });
-breaksList.addEventListener('keydown', event => {
-  if (event.key === 'Enter' && event.target.matches('input')) event.target.blur();
+workspaces.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && event.target.matches('.workspace-breaks input')) event.target.blur();
 });
 workspaces.addEventListener('click', async event => {
   const button = event.target.closest('.workstation-toggle');
